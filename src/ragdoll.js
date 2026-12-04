@@ -111,6 +111,7 @@ window.Dinker = window.Dinker || {};
       this.consciousness = 100;
       this.pain = 0;
       this.stunTimer = 0;
+      this.spawnGrace = 0.45;
       this.rage = false;
       this.pulseTimer = 0;
       this.voiceCooldown = 0;
@@ -219,35 +220,36 @@ window.Dinker = window.Dinker || {};
 
     _build(cx, cy) {
       const s = this.cfg.scale;
-      // Vertical placement centered around torso at (cx, cy)
-      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 36 * s, r: 12.5 * s, mass: 1.3, hp: 240, zIndex: 4 });
-      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 10.5, hh: 16, mass: 3.4, hp: 380, zIndex: 3 });
-      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 16 * s, hw: 9.5, hh: 9, mass: 2.3, hp: 300, zIndex: 2 });
+      // Flat-to-camera proportions: outer left/right arms and clear left/right legs!
+      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 35 * s, r: 12 * s, mass: 1.3, hp: 165, zIndex: 4 });
+      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 11, hh: 15, mass: 3.4, hp: 290, zIndex: 3 });
+      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 14 * s, hw: 10, hh: 7.5, mass: 2.3, hp: 230, zIndex: 2 });
 
-      // Back arm & leg (L) and front arm & leg (R)
-      const uArmL = this._makeLimb('uArmL', { x: cx - 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 185, zIndex: -2 });
-      const fArmL = this._makeLimb('fArmL', { x: cx - 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 175, zIndex: -1 });
-      const uArmR = this._makeLimb('uArmR', { x: cx + 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 185, zIndex: 5 });
-      const fArmR = this._makeLimb('fArmR', { x: cx + 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 175, zIndex: 6 });
+      // Arms mounted cleanly at outer left & right shoulders
+      const uArmL = this._makeLimb('uArmL', { x: cx - 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 95, zIndex: 5 });
+      const fArmL = this._makeLimb('fArmL', { x: cx - 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 85, zIndex: 6 });
+      const uArmR = this._makeLimb('uArmR', { x: cx + 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 95, zIndex: 5 });
+      const fArmR = this._makeLimb('fArmR', { x: cx + 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 85, zIndex: 6 });
 
-      const thighL = this._makeLimb('thighL', { x: cx - 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 230, zIndex: -1 });
-      const shinL = this._makeLimb('shinL', { x: cx - 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 215, zIndex: -1 });
-      const thighR = this._makeLimb('thighR', { x: cx + 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 230, zIndex: 1 });
-      const shinR = this._makeLimb('shinR', { x: cx + 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 215, zIndex: 1 });
+      // Legs mounted clearly under left & right hips (feet end at cy + 72 * s)
+      const thighL = this._makeLimb('thighL', { x: cx - 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 120, zIndex: 1 });
+      const shinL = this._makeLimb('shinL', { x: cx - 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 110, zIndex: 1 });
+      const thighR = this._makeLimb('thighR', { x: cx + 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 120, zIndex: 2 });
+      const shinR = this._makeLimb('shinR', { x: cx + 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 110, zIndex: 2 });
 
-      // Connect articulated joints with sturdy realistic break thresholds
-      this._link('neck', torso, head, 0, -16, 0, 12, -0.62, 0.62, 5200);
-      this._link('waist', torso, pelvis, 0, 15, 0, -8, -0.48, 0.48, 6800);
+      // Articulated joints (symmetric knee range so walking left & right both bend cleanly!)
+      this._link('neck', torso, head, 0, -15, 0, 12, -0.62, 0.62, 4200);
+      this._link('waist', torso, pelvis, 0, 14, 0, -7, -0.48, 0.48, 5600);
 
-      this._link('shoulderL', torso, uArmL, -3, -12, 0, -10.5, -2.5, 2.5, 4500);
-      this._link('elbowL', uArmL, fArmL, 0, 10.5, 0, -10, -2.35, 0.25, 4200);
-      this._link('shoulderR', torso, uArmR, 3, -12, 0, -10.5, -2.5, 2.5, 4500);
-      this._link('elbowR', uArmR, fArmR, 0, 10.5, 0, -10, -2.35, 0.25, 4200);
+      this._link('shoulderL', torso, uArmL, -11, -11, 0, -10, -2.8, 2.8, 3400);
+      this._link('elbowL', uArmL, fArmL, 0, 10, 0, -10, -2.35, 2.35, 3000);
+      this._link('shoulderR', torso, uArmR, 11, -11, 0, -10, -2.8, 2.8, 3400);
+      this._link('elbowR', uArmR, fArmR, 0, 10, 0, -10, -2.35, 2.35, 3000);
 
-      this._link('hipL', pelvis, thighL, -3, 7, 0, -13, -1.6, 1.4, 5400);
-      this._link('kneeL', thighL, shinL, 0, 13, 0, -13, -0.1, 2.15, 4900);
-      this._link('hipR', pelvis, thighR, 3, 7, 0, -13, -1.6, 1.4, 5400);
-      this._link('kneeR', thighR, shinR, 0, 13, 0, -13, -0.1, 2.15, 4900);
+      this._link('hipL', pelvis, thighL, -5.5, 6, 0, -12, -1.65, 1.65, 4200);
+      this._link('kneeL', thighL, shinL, 0, 12, 0, -12, -1.9, 1.9, 3600);
+      this._link('hipR', pelvis, thighR, 5.5, 6, 0, -12, -1.65, 1.65, 4200);
+      this._link('kneeR', thighR, shinR, 0, 12, 0, -12, -1.9, 1.9, 3600);
     }
 
     _onJointBroken(joint) {
@@ -264,7 +266,8 @@ window.Dinker = window.Dinker || {};
         shoulderL: ['fArmL'],
         shoulderR: ['fArmR'],
         hipL: ['shinL'],
-        hipR: ['shinR']
+        hipR: ['shinR'],
+        waist: ['thighL', 'shinL', 'thighR', 'shinR']
       };
       if (chainMap[joint.name]) {
         for (const childName of chainMap[joint.name]) {
@@ -277,9 +280,21 @@ window.Dinker = window.Dinker || {};
         }
       }
 
-      const pos = partA.body.localToWorld(joint.ax / this.cfg.scale * this.cfg.scale, joint.ay);
-      this.game.particles.burstBlood(pos.x, pos.y, 26, M.rand(-1, 1), -1, 380, this.cfg.blood);
-      this.game.particles.burstGore(pos.x, pos.y, 6, this.cfg.blood, true);
+      // Give the detached limb a crisp separation pop & tumble so it visibly falls off the body!
+      const dx = partB.body.x - partA.body.x;
+      const dy = partB.body.y - partA.body.y;
+      const dLen = Math.hypot(dx, dy) || 1;
+      partB.body.vx += (dx / dLen) * 150 + M.rand(-75, 75);
+      partB.body.vy += (dy / dLen) * 80 - M.rand(60, 130);
+      partB.body.angVel += M.rand(-14, 14);
+      joint.motorStrength = 0;
+
+      const pos = partA.body.localToWorld(joint.ax, joint.ay);
+      this.game.particles.burstBlood(pos.x, pos.y, 28, dx / dLen, -0.8, 380, this.cfg.blood);
+      this.game.particles.burstGore(pos.x, pos.y, 7, this.cfg.blood, true);
+      if (this.game.fluids && this.game.fluids.addDrop) {
+        this.game.fluids.addDrop(this.cfg.isAndroid ? 'cryo' : 'blood', pos.x, pos.y, 2);
+      }
       if (this.game.audio) {
         this.game.audio.playDismember(this.cfg.isAndroid);
       }
@@ -302,6 +317,19 @@ window.Dinker = window.Dinker || {};
       j.broken = true;
       this._onJointBroken(j);
       return true;
+    }
+
+    severLimb(limb) {
+      if (!limb || limb.crushed) return false;
+      if (limb.name === 'torso') {
+        return this.severJoint('waist');
+      }
+      for (const j of this.jointList) {
+        if (!j.broken && j.partB === limb) {
+          return this.severJoint(j.name);
+        }
+      }
+      return false;
     }
 
     popHead(dirX = 0, dirY = -1) {
@@ -417,18 +445,17 @@ window.Dinker = window.Dinker || {};
         this.stunTimer = Math.max(this.stunTimer, 1.1);
       }
 
-      // Sever limb when HP depleted on sharp/explosion/heavy bullet
+      // Sever limb reliably when HP depleted by sharp, bullets, explosions, acid, or heavy crush!
       if (limb.hp <= 0) {
-        if (limb.name === 'head' && (kind === 'explosion' || dmg > 90 || limb.hp < -95)) {
+        if (limb.name === 'head' && (kind === 'explosion' || dmg > 75 || limb.hp < -55)) {
           this.popHead(-nx, -ny);
           return;
         }
-        if (kind === 'sharp' || kind === 'explosion' || (kind === 'bullet' && dmg > 65)) {
-          for (const j of this.jointList) {
-            if (!j.broken && j.partB === limb) {
-              this.severJoint(j.name);
-              break;
-            }
+        if (kind === 'sharp' || kind === 'explosion' || kind === 'bullet' || kind === 'acid' || (kind === 'blunt' && dmg > 65)) {
+          if (limb.name === 'torso') {
+            if (kind === 'sharp' || kind === 'explosion') this.severJoint('waist');
+          } else {
+            this.severLimb(limb);
           }
         }
       }
@@ -563,6 +590,7 @@ window.Dinker = window.Dinker || {};
     }
 
     update(dt) {
+      if (this.spawnGrace > 0) this.spawnGrace -= dt;
       if (this.voiceCooldown > 0) this.voiceCooldown -= dt;
       if (this.stunTimer > 0) this.stunTimer -= dt;
       if (this.pain > 0) this.pain = Math.max(0, this.pain - dt * 4.5);

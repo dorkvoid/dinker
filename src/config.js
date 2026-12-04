@@ -94,11 +94,11 @@ window.Dinker = window.Dinker || {};
         {
           name: 'Firearms',
           items: [
-            { id: 'gun_pistol', label: 'Pistol', swatch: '#9ea8b8', hint: 'Click to fire 9mm rounds · Shift+Click to drop as prop' },
-            { id: 'gun_shotgun', label: 'Shotgun', swatch: '#c97b4b', hint: 'Click to fire 8-pellet buckshot blast · Shift+Click to drop' },
-            { id: 'gun_smg', label: 'SMG', swatch: '#7b8799', hint: 'Hold LMB for rapid full-auto spray · Shift+Click to drop' },
-            { id: 'gun_minigun', label: 'Minigun', swatch: '#e5b249', hint: 'Hold LMB for relentless rotary cannon fire' },
-            { id: 'gun_railgun', label: 'Railgun', swatch: '#59c9e8', hint: 'Click for hyper-velocity piercing electromagnetic beam' }
+            { id: 'gun_pistol', label: 'Pistol', swatch: '#9ea8b8', hint: 'Click to fire · R flip direction · Shift+Click to drop prop' },
+            { id: 'gun_shotgun', label: 'Shotgun', swatch: '#c97b4b', hint: 'Click for 8-pellet blast · R flip · Shift+Click to drop' },
+            { id: 'gun_smg', label: 'SMG', swatch: '#7b8799', hint: 'Hold LMB for rapid fire · R flip · Shift+Click to drop' },
+            { id: 'gun_minigun', label: 'Minigun', swatch: '#e5b249', hint: 'Hold LMB for rotary cannon fire · R flip direction' },
+            { id: 'gun_railgun', label: 'Railgun', swatch: '#59c9e8', hint: 'Click for piercing rail beam · R flip direction' }
           ]
         },
         {

@@ -357,28 +357,29 @@ window.Dinker = window.Dinker || {};
       const speedMult = (ai.state === 'panic' || npc.rage) ? 1.55 : (ai.state === 'fight' ? 1.25 : 0.85);
       const woundedScale = (npc.parts.thighL.broken || npc.parts.thighR.broken || npc.pain > 60) ? 0.65 : 1.0;
 
-      // Ground-relative equilibrium heights (feet rest firmly on groundY)
+      // Ground-relative equilibrium heights (feet end at cy + 72*s -> torso center at 80*s above ground)
       const gy = this.game.physics.gravityY;
-      const desiredTorsoY = groundY - 83 * s;
-      const desiredPelvisY = groundY - 59 * s;
-      const desiredHeadY = groundY - 111 * s;
+      const stepBob = ai.walkDir !== 0 ? Math.abs(Math.sin(ai.walkPhase)) * 7 * s : 0;
+      const desiredTorsoY = groundY - (81 * s + stepBob);
+      const desiredPelvisY = groundY - (59 * s + stepBob);
+      const desiredHeadY = groundY - (108 * s + stepBob);
 
       // Full gravity-compensated active-ragdoll standing suspension (works on floor & props, and recovers from falls!)
       if (torso.y > groundY - 155 * s) {
         const k = woundedScale;
-        const liftTorso = M.clamp(-gy * 1.38 + (desiredTorsoY - torso.y) * 95 - torso.vy * 14, -6800, 1400) * k;
-        const liftPelvis = M.clamp(-gy * 1.25 + (desiredPelvisY - pelvis.y) * 82 - pelvis.vy * 12, -5600, 1200) * k;
+        const liftTorso = M.clamp(-gy * 1.38 + (desiredTorsoY - torso.y) * 98 - torso.vy * 14, -6800, 1400) * k;
+        const liftPelvis = M.clamp(-gy * 1.25 + (desiredPelvisY - pelvis.y) * 86 - pelvis.vy * 12, -5600, 1200) * k;
         torso.vy += liftTorso * dt;
         pelvis.vy += liftPelvis * dt;
 
         if (!npc.parts.head.severed && !npc.parts.head.crushed) {
-          const liftHead = M.clamp(-gy * 1.15 + (desiredHeadY - head.y) * 70 - head.vy * 11, -4600, 900) * k;
+          const liftHead = M.clamp(-gy * 1.15 + (desiredHeadY - head.y) * 72 - head.vy * 11, -4600, 900) * k;
           head.vy += liftHead * dt;
         }
       }
 
       // Strong upright PD stabilization on torso, pelvis, and head (smoothly stands right back up after falls!)
-      const lean = ai.walkDir * 0.08 * speedMult;
+      const lean = ai.walkDir * 0.1 * speedMult;
       const uprightTorque = (M.angleDiff(lean, torso.angle) * 260 - torso.angVel * 22) * woundedScale;
       torso.angVel += M.clamp(uprightTorque, -85, 85) * dt;
 
@@ -390,63 +391,79 @@ window.Dinker = window.Dinker || {};
         head.angVel += M.clamp(headTorque, -60, 60) * dt;
       }
 
-      // Active joint motors (strong enough to carry weight without buckling!)
-      const str = 340 * woundedScale;
+      // Active joint motors
+      const str = 360 * woundedScale;
       npc.joints.waist.motorTarget = 0;
       npc.joints.waist.motorStrength = str * 1.1;
       npc.joints.neck.motorTarget = 0;
       npc.joints.neck.motorStrength = str * 0.85;
 
-      // World-space leg posture alignment helper so legs NEVER buckle or collapse while standing!
+      // World-space leg posture alignment helper so legs stride & lift cleanly without dragging!
       const alignLeg = (limb, targetAng, strength) => {
         if (limb.severed || limb.crushed || limb.broken) return;
         const b = limb.body;
-        const t = M.angleDiff(targetAng, b.angle) * strength - b.angVel * 15;
-        b.angVel += M.clamp(t, -70, 70) * dt;
+        const t = M.angleDiff(targetAng, b.angle) * strength - b.angVel * 16;
+        b.angVel += M.clamp(t, -85, 85) * dt;
       };
 
       if (ai.walkDir !== 0) {
-        ai.walkPhase += dt * 9.5 * speedMult * woundedScale;
-        const swing = Math.sin(ai.walkPhase) * 0.52;
-        const kneeBendL = Math.max(0, Math.sin(ai.walkPhase + 0.9)) * 0.72;
-        const kneeBendR = Math.max(0, Math.sin(ai.walkPhase + Math.PI + 0.9)) * 0.72;
+        // Real stepping cycle: swing leg lifts clear with bent knee & low friction; stance leg pushes back!
+        const dir = ai.walkDir;
+        ai.walkPhase += dt * 8.8 * speedMult * woundedScale;
+        const pL = ai.walkPhase;
+        const pR = ai.walkPhase + Math.PI;
 
-        npc.joints.hipL.motorTarget = swing;
+        const sL = Math.sin(pL);
+        const sR = Math.sin(pR);
+
+        // Positive s => swinging leg forward (hip angles toward -dir, knee bends backward toward +dir)
+        const thighTargetL = -dir * sL * 0.72;
+        const kneeTargetL = sL > 0 ? dir * sL * 1.05 : dir * 0.08;
+        const thighTargetR = -dir * sR * 0.72;
+        const kneeTargetR = sR > 0 ? dir * sR * 1.05 : dir * 0.08;
+
+        // Swinging foot glides friction-free off floor; planted foot grips!
+        shinL.friction = sL > 0.1 ? 0.08 : 0.85;
+        shinR.friction = sR > 0.1 ? 0.08 : 0.85;
+
+        npc.joints.hipL.motorTarget = thighTargetL;
         npc.joints.hipL.motorStrength = str;
-        npc.joints.kneeL.motorTarget = kneeBendL;
+        npc.joints.kneeL.motorTarget = kneeTargetL;
         npc.joints.kneeL.motorStrength = str;
 
-        npc.joints.hipR.motorTarget = -swing;
+        npc.joints.hipR.motorTarget = thighTargetR;
         npc.joints.hipR.motorStrength = str;
-        npc.joints.kneeR.motorTarget = kneeBendR;
+        npc.joints.kneeR.motorTarget = kneeTargetR;
         npc.joints.kneeR.motorStrength = str;
 
-        alignLeg(npc.parts.thighL, swing, 145 * woundedScale);
-        alignLeg(npc.parts.shinL, swing + kneeBendL * 0.65, 130 * woundedScale);
-        alignLeg(npc.parts.thighR, -swing, 145 * woundedScale);
-        alignLeg(npc.parts.shinR, -swing + kneeBendR * 0.65, 130 * woundedScale);
+        alignLeg(npc.parts.thighL, thighTargetL, 220 * woundedScale);
+        alignLeg(npc.parts.shinL, thighTargetL + kneeTargetL, 200 * woundedScale);
+        alignLeg(npc.parts.thighR, thighTargetR, 220 * woundedScale);
+        alignLeg(npc.parts.shinR, thighTargetR + kneeTargetR, 200 * woundedScale);
 
         // Horizontal walking propulsion
-        const targetVx = ai.walkDir * 175 * speedMult * woundedScale;
+        const targetVx = dir * 165 * speedMult * woundedScale;
         const push = M.clamp((targetVx - torso.vx) * 7.5, -960, 960);
         torso.vx += push * dt;
         pelvis.vx += push * 0.8 * dt;
       } else {
         // Planted, sturdy upright stance
-        npc.joints.hipL.motorTarget = -0.07;
+        shinL.friction = 0.88;
+        shinR.friction = 0.88;
+        npc.joints.hipL.motorTarget = -0.04;
         npc.joints.hipL.motorStrength = str * 1.15;
-        npc.joints.kneeL.motorTarget = 0.03;
+        npc.joints.kneeL.motorTarget = 0.0;
         npc.joints.kneeL.motorStrength = str * 1.15;
 
-        npc.joints.hipR.motorTarget = 0.07;
+        npc.joints.hipR.motorTarget = 0.04;
         npc.joints.hipR.motorStrength = str * 1.15;
-        npc.joints.kneeR.motorTarget = 0.03;
+        npc.joints.kneeR.motorTarget = 0.0;
         npc.joints.kneeR.motorStrength = str * 1.15;
 
-        alignLeg(npc.parts.thighL, -0.07, 190 * woundedScale);
-        alignLeg(npc.parts.shinL, 0.0, 190 * woundedScale);
-        alignLeg(npc.parts.thighR, 0.07, 190 * woundedScale);
-        alignLeg(npc.parts.shinR, 0.0, 190 * woundedScale);
+        alignLeg(npc.parts.thighL, -0.04, 200 * woundedScale);
+        alignLeg(npc.parts.shinL, 0.0, 200 * woundedScale);
+        alignLeg(npc.parts.thighR, 0.04, 200 * woundedScale);
+        alignLeg(npc.parts.shinR, 0.0, 200 * woundedScale);
 
         // Keep center of mass gently centered over feet
         if (!npc.parts.shinL.severed && !npc.parts.shinR.severed) {
@@ -458,39 +475,36 @@ window.Dinker = window.Dinker || {};
         pelvis.vx *= Math.max(0, 1 - 5.5 * dt);
       }
 
-      // Expressive arm poses!
+      // Expressive flat-to-camera arm poses (outer arms naturally hang slightly out, swing on walk, raise on panic!)
       if (ai.state === 'panic') {
-        // Arms raised waving frantically in terror!
-        const wave = Math.sin(performance.now() * 0.018 + npc.id) * 0.45;
-        npc.joints.shoulderL.motorTarget = -2.4 + wave;
-        npc.joints.shoulderL.motorStrength = 65;
-        npc.joints.elbowL.motorTarget = -0.6;
-        npc.joints.elbowL.motorStrength = 55;
-        npc.joints.shoulderR.motorTarget = 2.4 - wave;
-        npc.joints.shoulderR.motorStrength = 65;
-        npc.joints.elbowR.motorTarget = -0.6;
-        npc.joints.elbowR.motorStrength = 55;
+        const wave = Math.sin(performance.now() * 0.02 + npc.id) * 0.35;
+        npc.joints.shoulderL.motorTarget = 2.6 + wave;
+        npc.joints.shoulderL.motorStrength = 140;
+        npc.joints.elbowL.motorTarget = -0.35;
+        npc.joints.elbowL.motorStrength = 110;
+        npc.joints.shoulderR.motorTarget = -2.6 - wave;
+        npc.joints.shoulderR.motorStrength = 140;
+        npc.joints.elbowR.motorTarget = 0.35;
+        npc.joints.elbowR.motorStrength = 110;
       } else if (ai.state === 'fight') {
-        // Guard up / aiming pose
-        npc.joints.shoulderR.motorTarget = -npc.facing * 1.45;
-        npc.joints.shoulderR.motorStrength = 85;
-        npc.joints.elbowR.motorTarget = ai.heldWeapon ? -0.15 : -0.9;
-        npc.joints.elbowR.motorStrength = 70;
-        npc.joints.shoulderL.motorTarget = -npc.facing * 0.9;
-        npc.joints.shoulderL.motorStrength = 55;
-        npc.joints.elbowL.motorTarget = -1.1;
-        npc.joints.elbowL.motorStrength = 50;
+        npc.joints.shoulderR.motorTarget = -npc.facing * 1.4;
+        npc.joints.shoulderR.motorStrength = 170;
+        npc.joints.elbowR.motorTarget = ai.heldWeapon ? -0.1 : -0.8;
+        npc.joints.elbowR.motorStrength = 140;
+        npc.joints.shoulderL.motorTarget = -npc.facing * 0.85;
+        npc.joints.shoulderL.motorStrength = 120;
+        npc.joints.elbowL.motorTarget = -0.9;
+        npc.joints.elbowL.motorStrength = 110;
       } else {
-        // Natural subtle arm swing
-        const aSwing = ai.walkDir !== 0 ? Math.sin(ai.walkPhase) * 0.35 : 0;
-        npc.joints.shoulderL.motorTarget = -aSwing;
-        npc.joints.shoulderL.motorStrength = 34;
-        npc.joints.elbowL.motorTarget = -0.25;
-        npc.joints.elbowL.motorStrength = 28;
-        npc.joints.shoulderR.motorTarget = aSwing;
-        npc.joints.shoulderR.motorStrength = 34;
-        npc.joints.elbowR.motorTarget = -0.25;
-        npc.joints.elbowR.motorStrength = 28;
+        const aSwing = ai.walkDir !== 0 ? Math.sin(ai.walkPhase) * 0.45 : 0;
+        npc.joints.shoulderL.motorTarget = 0.12 - aSwing;
+        npc.joints.shoulderL.motorStrength = 85;
+        npc.joints.elbowL.motorTarget = -0.15;
+        npc.joints.elbowL.motorStrength = 65;
+        npc.joints.shoulderR.motorTarget = -0.12 + aSwing;
+        npc.joints.shoulderR.motorStrength = 85;
+        npc.joints.elbowR.motorTarget = 0.15;
+        npc.joints.elbowR.motorStrength = 65;
       }
     }
 

@@ -29,6 +29,8 @@ window.Dinker = window.Dinker || {};
       this.shake = 0;
       this.screenFlash = 0;
       this.placeAngle = 0;
+      this.weaponFacing = 1;
+      this.heldWeaponBlood = 0;
       this.cursorRecoil = 0;
       this.hoverBody = null;
 
@@ -99,7 +101,13 @@ window.Dinker = window.Dinker || {};
         const old = this.ragdolls.shift();
         if (old) old.remove();
       }
-      const npc = new D.Ragdoll(this, x, y, type);
+      // Clamp spawn safely above the floor & inside walls so spawning on/in the floor NEVER kills them!
+      const arch = D.ARCHETYPES[type] || D.ARCHETYPES.subject;
+      const s = arch.scale || 1.0;
+      const b = this.physics.bounds;
+      const sx = M.clamp(x, b.left + 28 * s, b.right - 28 * s);
+      const sy = M.clamp(y, b.top + 54 * s, b.bottom - 74 * s);
+      const npc = new D.Ragdoll(this, sx, sy, type);
       this.ragdolls.push(npc);
       return npc;
     }
@@ -109,7 +117,14 @@ window.Dinker = window.Dinker || {};
         const old = this.props.shift();
         if (old) old.remove();
       }
-      const prop = new D.Prop(this, kind, x, y, opts);
+      // Clamp prop safely inside chamber bounds so it doesn't clip into floor/walls
+      const def = D.PROP_DEFS[kind] || D.PROP_DEFS.crate;
+      const padX = (def.shape === 'circle' ? def.r : def.hw) + 2;
+      const padY = (def.shape === 'circle' ? def.r : def.hh) + 2;
+      const b = this.physics.bounds;
+      const sx = M.clamp(x, b.left + padX, b.right - padX);
+      const sy = M.clamp(y, b.top + padY, b.bottom - padY);
+      const prop = new D.Prop(this, kind, sx, sy, opts);
       this.props.push(prop);
       return prop;
     }
@@ -143,6 +158,7 @@ window.Dinker = window.Dinker || {};
       this.decals.clear();
       this.fluids.clear();
       this.particles.clear();
+      this.heldWeaponBlood = 0;
       for (const npc of this.ragdolls) {
         for (const p of npc.partList) {
           p.bloodCoat = 0;
@@ -243,11 +259,12 @@ window.Dinker = window.Dinker || {};
       if (a.owner && a.owner.isProp) a.owner.onImpact(b, cx, cy, nx, ny, speed);
       if (b && b.owner && b.owner.isProp) b.owner.onImpact(a, cx, cy, -nx, -ny, speed);
 
-      // High-velocity impact trauma on ragdolls (tough & sturdy: normal falls & bumps never injure!)
+      // High-velocity impact trauma on ragdolls (tough & sturdy: normal falls & spawns never injure!)
       const applyRagdollImpact = (limbBody, otherBody, dirNx, dirNy) => {
         if (!limbBody.owner || !limbBody.owner.isRagdoll || !limbBody.limb) return;
-        if (speed < 620) return;
         const npc = limbBody.owner;
+        if (npc.spawnGrace > 0) return;
+        if (speed < 620) return;
         const limb = limbBody.limb;
         const otherMass = otherBody ? (otherBody.invMass === 0 ? 12 : otherBody.mass) : 10;
         const energy = speed * Math.min(2.2, 0.55 + otherMass * 0.12);
@@ -431,6 +448,8 @@ window.Dinker = window.Dinker || {};
           if (this.grab && this.grab.body) {
             this.grab.body.angle = M.wrapAngle(this.grab.body.angle + Math.PI * 0.25);
             this.grab.body.angVel = 0;
+          } else if (this.activeTool.startsWith('gun_') || this.activeTool.startsWith('melee_') || this.activeTool === 'liq_flame') {
+            this.weaponFacing = -this.weaponFacing;
           } else {
             this.placeAngle = M.wrapAngle(this.placeAngle + Math.PI * 0.25);
           }

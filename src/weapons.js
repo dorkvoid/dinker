@@ -183,7 +183,7 @@ window.Dinker = window.Dinker || {};
       }
     }
 
-    // Player fires firearm targeting cursor directly (from side offset for crisp directional punch + exit splatter)
+    // Player fires directly from the pixel-art gun held on the mouse cursor!
     firePlayerGun(toolId, wx, wy, shiftHeld) {
       const gunType = toolId.slice(4);
       if (shiftHeld && (gunType === 'pistol' || gunType === 'shotgun' || gunType === 'smg')) {
@@ -194,16 +194,15 @@ window.Dinker = window.Dinker || {};
       if (this.cooldown > 0) return;
       this.cooldown = spec.rate;
 
-      // Shoot from slight offset toward the nearest horizontal chamber edge so shots feel directional & punchy
-      const camCenterX = this.game.camera.x;
-      const fromRight = wx < camCenterX;
-      const ox = wx + (fromRight ? 76 : -76);
-      const oy = wy - 8;
-      const angle = Math.atan2(wy - oy, wx - ox);
+      // Held gun muzzle sits right behind cursor hotspot pointing cleanly through (wx, wy)
+      const dir = this.game.weaponFacing || 1;
+      const ox = wx - dir * 16;
+      const oy = wy;
+      const angle = dir > 0 ? 0 : Math.PI;
       this.fireGunFrom(gunType, ox, oy, angle, null);
     }
 
-    // Melee swipe / chainsaw execution
+    // Melee swipe / chainsaw execution (held pixel weapon slashes & cleanly dismembers!)
     handleMelee(toolId, prevX, prevY, wx, wy, dt) {
       const vx = (wx - prevX) / Math.max(dt, 0.008);
       const vy = (wy - prevY) / Math.max(dt, 0.008);
@@ -214,68 +213,65 @@ window.Dinker = window.Dinker || {};
         this.slashTrail.push({ x1: prevX, y1: prevY, x2: wx, y2: wy, color: '#ff6e42', width: 5, life: 0.09 });
         for (const b of this.game.physics.bodies) {
           if (b.dead || b.isSensor) continue;
-          if (!b.containsPoint(wx, wy, 20)) continue;
+          if (!b.containsPoint(wx, wy, 24)) continue;
           if (b.owner && b.owner.isRagdoll && b.limb) {
             const npc = b.owner;
-            npc.damageLimb(b.limb, 210 * dt, { kind: 'sharp', x: wx, y: wy, nx: M.rand(-1, 1), ny: -1 });
+            this.game.heldWeaponBlood = Math.min(1, this.game.heldWeaponBlood + dt * 3);
+            npc.damageLimb(b.limb, 340 * dt, { kind: 'sharp', x: wx, y: wy, nx: M.rand(-1, 1), ny: -1 });
             b.vx += M.rand(-180, 180) * dt * 15;
             b.vy -= 140 * dt * 15;
-            this.game.particles.burstBlood(wx, wy, 5, M.rand(-1, 1), -1, 380, npc.cfg.blood);
+            this.game.particles.burstBlood(wx, wy, 6, M.rand(-1, 1), -1, 380, npc.cfg.blood);
             this.game.addShake(2.2);
           } else if (b.owner && b.owner.isProp) {
-            b.owner.damage(120 * dt, wx, wy);
+            b.owner.damage(140 * dt, wx, wy);
             this.game.particles.burstSparks(wx, wy, 3, 0, -1, '#ffd978');
           }
         }
         return;
       }
 
-      if (speed < 190) return;
+      if (speed < 160) return;
 
       const isKatana = toolId === 'melee_katana';
       const isHammer = toolId === 'melee_hammer';
       const trailCol = isKatana ? '#eef6ff' : (isHammer ? '#c4946c' : '#cbd5e1');
-      this.slashTrail.push({ x1: prevX, y1: prevY, x2: wx, y2: wy, color: trailCol, width: isHammer ? 7 : 3, life: 0.14 });
+      this.slashTrail.push({ x1: prevX, y1: prevY, x2: wx, y2: wy, color: trailCol, width: isHammer ? 7 : 4, life: 0.14 });
 
-      if (speed > 420 && this.game.audio) {
+      if (speed > 380 && this.game.audio) {
         this.game.audio.playBlade(isHammer);
       }
 
       const dx = vx / speed;
       const dy = vy / speed;
-      const radius = isHammer ? 24 : 16;
+      const radius = isHammer ? 26 : 18;
 
       for (const b of this.game.physics.bodies) {
         if (b.dead || b.isSensor) continue;
         if (M.pointToSegDistSq(b.x, b.y, prevX, prevY, wx, wy) > (radius + (b.r || Math.max(b.hw, b.hh))) ** 2) continue;
 
-        const power = M.clamp(speed / 900, 0.35, 2.4);
+        const power = M.clamp(speed / 820, 0.4, 2.5);
         if (b.invMass > 0) {
-          const mult = isHammer ? 880 : 320;
+          const mult = isHammer ? 920 : 340;
           b.applyImpulse(dx * mult * power, dy * mult * power);
         }
 
         if (b.owner && b.owner.isRagdoll && b.limb) {
           const npc = b.owner;
           const limb = b.limb;
+          this.game.heldWeaponBlood = Math.min(1, this.game.heldWeaponBlood + 0.35);
           if (isHammer) {
-            npc.damageLimb(limb, 52 * power, { kind: 'blunt', x: b.x, y: b.y, nx: -dx, ny: -dy });
+            npc.damageLimb(limb, 68 * power, { kind: 'blunt', x: b.x, y: b.y, nx: -dx, ny: -dy });
             if (this.game.audio) this.game.audio.playImpact(680 * power, 'flesh', 'metal');
             this.game.addShake(6 * power);
           } else {
-            npc.damageLimb(limb, (isKatana ? 65 : 38) * power, { kind: 'sharp', x: b.x, y: b.y, nx: -dx, ny: -dy });
-            // Clean anime katana dismemberment on fast slice!
-            if (isKatana && speed > 920) {
-              for (const j of npc.jointList) {
-                if (!j.broken && j.partB === limb) {
-                  npc.severJoint(j.name);
-                  break;
-                }
-              }
+            npc.damageLimb(limb, (isKatana ? 85 : 52) * power, { kind: 'sharp', x: b.x, y: b.y, nx: -dx, ny: -dy });
+            // Clean razor dismemberment on decisive Katana or fast Knife swipe!
+            if ((isKatana && speed > 520) || (!isKatana && speed > 840)) {
+              npc.severLimb(limb);
             }
           }
         } else if (b.owner && b.owner.isProp) {
-          b.owner.damage((isHammer ? 55 : 28) * power, wx, wy);
+          b.owner.damage((isHammer ? 65 : 34) * power, wx, wy);
         }
       }
     }

@@ -1,9 +1,8 @@
 window.Dinker = window.Dinker || {};
 
 (function (D) {
-  // Procedural Pixel-Art Sprite Bakery
-  // Every sprite is drawn on an exact integer pixel grid and rendered with imageSmoothingEnabled = false
-  // unified at 2px per art texel across the entire game (People Playground style).
+  // Simplified, clean People Playground-inspired Pixel-Art Sprite Bakery
+  // Flat clean colors, crisp 1px dark outlines, minimal noise, nearest-neighbor 2x scale.
 
   function makePixelCanvas(w, h) {
     const c = document.createElement('canvas');
@@ -14,7 +13,6 @@ window.Dinker = window.Dinker || {};
     return { c, ctx };
   }
 
-  // Draw an ASCII pixel-art matrix with a color palette map
   function drawMatrix(ctx, rows, palette, ox = 0, oy = 0) {
     for (let y = 0; y < rows.length; y++) {
       const row = rows[y];
@@ -29,7 +27,6 @@ window.Dinker = window.Dinker || {};
     }
   }
 
-  // Darken / lighten a hex color by delta (-255..255) for crisp pixel shading ramps
   function shadeHex(hex, delta) {
     const n = parseInt(hex.slice(1), 16);
     const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + delta));
@@ -38,179 +35,111 @@ window.Dinker = window.Dinker || {};
     return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
   }
 
+  // Clean simplified pixel prop sprites (flat, readable, zero noisy detail)
   function buildPropSprites() {
     const props = {};
+    const O = '#0c0f14';
 
-    // 1. WOOD CRATE (24x24)
+    // WOOD CRATE (20x20)
     {
-      const { c, ctx } = makePixelCanvas(24, 24);
-      ctx.fillStyle = '#18110b';
-      ctx.fillRect(0, 0, 24, 24);
-      // Recessed wood planks
-      ctx.fillStyle = '#754b27';
-      ctx.fillRect(1, 1, 22, 22);
-      // Plank seams & grain
-      for (let y = 4; y < 20; y += 4) {
-        ctx.fillStyle = '#5c391b';
-        ctx.fillRect(3, y, 18, 1);
-        ctx.fillStyle = '#875930';
-        ctx.fillRect(3, y + 1, 18, 1);
-      }
-      // Diagonal pixel plank brace
-      for (let i = 3; i < 20; i++) {
-        ctx.fillStyle = '#a36f40';
+      const { c, ctx } = makePixelCanvas(20, 20);
+      ctx.fillStyle = O; ctx.fillRect(0, 0, 20, 20);
+      ctx.fillStyle = '#875a32'; ctx.fillRect(1, 1, 18, 18);
+      ctx.fillStyle = '#a87444';
+      ctx.fillRect(1, 1, 18, 3);
+      ctx.fillRect(1, 16, 18, 3);
+      ctx.fillRect(1, 1, 3, 18);
+      ctx.fillRect(16, 1, 3, 18);
+      // Clean diagonal brace
+      for (let i = 4; i < 16; i++) {
+        ctx.fillStyle = '#a87444';
         ctx.fillRect(i, i, 2, 2);
-        ctx.fillStyle = '#bd8754';
-        ctx.fillRect(i, i - 1, 1, 1);
-        ctx.fillStyle = '#543318';
-        ctx.fillRect(i + 1, i + 2, 1, 1);
       }
-      // Outer wooden frame rails
-      ctx.fillStyle = '#a67141';
-      ctx.fillRect(1, 1, 22, 3);
-      ctx.fillRect(1, 20, 22, 3);
-      ctx.fillRect(1, 1, 3, 22);
-      ctx.fillRect(20, 1, 3, 22);
-      // Top/left pixel highlight
-      ctx.fillStyle = '#c48d5a';
-      ctx.fillRect(1, 1, 21, 1);
-      ctx.fillRect(1, 1, 1, 21);
-      // Bottom/right shadow
-      ctx.fillStyle = '#593619';
-      ctx.fillRect(2, 22, 21, 1);
-      ctx.fillRect(22, 2, 1, 21);
-      // Corner iron nails
-      ctx.fillStyle = '#2b2826';
-      ctx.fillRect(2, 2, 1, 1); ctx.fillRect(21, 2, 1, 1);
-      ctx.fillRect(2, 21, 1, 1); ctx.fillRect(21, 21, 1, 1);
+      ctx.fillStyle = '#633f20';
+      ctx.fillRect(4, 4, 12, 1);
+      ctx.fillRect(4, 15, 12, 1);
       props.crate = c;
     }
 
-    // 2. RED EXPLOSIVE BARREL (18x26)
+    // EXPLOSIVE BARREL (16x24)
     {
-      const { c, ctx } = makePixelCanvas(18, 26);
-      ctx.fillStyle = '#120808';
-      ctx.fillRect(0, 0, 18, 26);
-      // Cylindrical vertical pixel shading bands
-      const cols = ['#821b16', '#a8251e', '#cc3329', '#de463a', '#cc3329', '#b52921', '#99201a', '#781713'];
-      for (let x = 1; x < 17; x++) {
-        const idx = Math.min(cols.length - 1, ((x - 1) / 2) | 0);
-        ctx.fillStyle = cols[idx];
-        ctx.fillRect(x, 1, 1, 24);
-      }
-      // Specular vertical pixel glint
-      ctx.fillStyle = '#f06e60';
-      ctx.fillRect(5, 2, 1, 22);
-      // Top & bottom iron rims + middle barrel ribs
-      const ribs = [1, 7, 18, 24];
-      for (const ry of ribs) {
-        ctx.fillStyle = '#1a1e24';
-        ctx.fillRect(0, ry, 18, 2);
-        ctx.fillStyle = '#475161';
-        ctx.fillRect(1, ry, 12, 1);
-        ctx.fillStyle = '#738296';
-        ctx.fillRect(4, ry, 3, 1);
-      }
-      // Pixel hazard diamond
+      const { c, ctx } = makePixelCanvas(16, 24);
+      ctx.fillStyle = O; ctx.fillRect(0, 0, 16, 24);
+      ctx.fillStyle = '#c43229'; ctx.fillRect(1, 1, 14, 22);
+      ctx.fillStyle = '#9e231c'; ctx.fillRect(11, 1, 4, 22);
+      ctx.fillStyle = '#de4a40'; ctx.fillRect(3, 1, 2, 22);
+      // Simple metal bands
+      ctx.fillStyle = '#252b34';
+      ctx.fillRect(1, 5, 14, 2);
+      ctx.fillRect(1, 17, 14, 2);
+      // Simple yellow hazard diamond
       drawMatrix(ctx, [
-        '...Y...',
-        '..YKY..',
-        '.YKKKY.',
-        'YKYYKKY',
-        '.YKKKY.',
-        '..YKY..',
-        '...Y...'
-      ], { Y: '#f2c14e', K: '#1a120b' }, 5, 10);
+        '..Y..',
+        '.YYY.',
+        'YYYYY',
+        '.YYY.',
+        '..Y..'
+      ], { Y: '#f0c04a' }, 5, 9);
       props.barrel = c;
     }
 
-    // 3. STEEL BLOCK (26x26)
+    // STEEL BLOCK (22x22)
     {
-      const { c, ctx } = makePixelCanvas(26, 26);
-      ctx.fillStyle = '#0e1218';
-      ctx.fillRect(0, 0, 26, 26);
-      ctx.fillStyle = '#4a5666';
-      ctx.fillRect(1, 1, 24, 24);
-      ctx.fillStyle = '#5c6b7e';
-      ctx.fillRect(1, 1, 23, 2);
-      ctx.fillRect(1, 1, 2, 23);
-      ctx.fillStyle = '#363f4d';
-      ctx.fillRect(2, 23, 23, 2);
-      ctx.fillRect(23, 2, 2, 23);
-      // Inner steel panel
-      ctx.fillStyle = '#3f4a59';
-      ctx.fillRect(4, 4, 18, 18);
-      ctx.fillStyle = '#576578';
-      ctx.fillRect(4, 4, 17, 1);
-      ctx.fillRect(4, 4, 1, 17);
-      // Diagonal brushed pixel glint
-      ctx.fillStyle = '#6f8096';
-      for (let i = 6; i < 14; i++) ctx.fillRect(i, 20 - i, 1, 1);
-      // 4 pixel rivets
-      for (const [rx, ry] of [[5, 5], [19, 5], [5, 19], [19, 19]]) {
-        ctx.fillStyle = '#202630';
-        ctx.fillRect(rx, ry, 2, 2);
-        ctx.fillStyle = '#7f91a8';
-        ctx.fillRect(rx, ry, 1, 1);
-      }
+      const { c, ctx } = makePixelCanvas(22, 22);
+      ctx.fillStyle = O; ctx.fillRect(0, 0, 22, 22);
+      ctx.fillStyle = '#4e5b6e'; ctx.fillRect(1, 1, 20, 20);
+      ctx.fillStyle = '#65758c'; ctx.fillRect(1, 1, 19, 2); ctx.fillRect(1, 1, 2, 19);
+      ctx.fillStyle = '#384252'; ctx.fillRect(3, 19, 18, 2); ctx.fillRect(19, 3, 2, 18);
+      ctx.fillStyle = '#272f3b';
+      ctx.fillRect(4, 4, 2, 2); ctx.fillRect(16, 4, 2, 2);
+      ctx.fillRect(4, 16, 2, 2); ctx.fillRect(16, 16, 2, 2);
       props.steel = c;
     }
 
-    // 4. ANVIL (28x18)
+    // ANVIL (24x16)
     {
-      const { c, ctx } = makePixelCanvas(28, 18);
+      const { c, ctx } = makePixelCanvas(24, 16);
       drawMatrix(ctx, [
-        '.OOOOOOOOOOOOOOOOOOOOOOOOOO.',
-        'OHHHHHHHHHHHHHHHHHHHHHHHHHHO',
-        'OMMMMMMMMMMMMMMMMMMMMMMMMMMO',
-        'OODMMMMMMMMMMMMMMMMMMMMMMDOO',
-        '..OODMMMMMMMMMMMMMMMMMMDOO..',
-        '....OOODDDDDDDDDDDDDDOOO....',
-        '.......OMMMMMMMMMMMMO.......',
-        '.......OHMMMMMMMMMMDO.......',
-        '.......OMMMMMMMMMMMDO.......',
-        '.......ODMMMMMMMMMMDO.......',
-        '......OODDDDDDDDDDDDOO......',
-        '.....OMMMMMMMMMMMMMMMMO.....',
-        '....OHMMMMMMMMMMMMMMMMDO....',
-        '...OMMMMMMMMMMMMMMMMMMMDO...',
-        '..OOMMMMMMMMMMMMMMMMMMMMOO..',
-        '..OHHHHHHHHHHHHHHHHHHHHHDO..',
-        '..ODDDDDDDDDDDDDDDDDDDDDDO..',
-        '..OOOOOOOOOOOOOOOOOOOOOOOO..'
-      ], { O: '#0b0e12', H: '#6a7585', M: '#424a57', D: '#282e38' });
+        '.OOOOOOOOOOOOOOOOOOOOOO.',
+        'OHHHHHHHHHHHHHHHHHHHHHHO',
+        'OMMMMMMMMMMMMMMMMMMMMMMO',
+        'OODMMMMMMMMMMMMMMMMMMDOO',
+        '...OOODDDDDDDDDDDDOOO...',
+        '......OMMMMMMMMMMO......',
+        '......OMMMMMMMMMDO......',
+        '......OMMMMMMMMMDO......',
+        '......ODDDDDDDDDDO......',
+        '.....OMMMMMMMMMMMMO.....',
+        '....OMMMMMMMMMMMMMDO....',
+        '...OMMMMMMMMMMMMMMMDO...',
+        '..OOMMMMMMMMMMMMMMMMOO..',
+        '..ODDDDDDDDDDDDDDDDDDO..',
+        '..OOOOOOOOOOOOOOOOOOOO..'
+      ], { O, H: '#677385', M: '#414957', D: '#2a303b' });
       props.anvil = c;
     }
 
-    // 5. SPIKE STRIP (34x14) + bloodied variant
+    // SPIKE STRIP (30x12) + bloody
     {
       const makeSpikes = (bloody) => {
-        const { c, ctx } = makePixelCanvas(34, 14);
-        // Steel base plate
-        ctx.fillStyle = '#0e1116';
-        ctx.fillRect(0, 9, 34, 5);
-        ctx.fillStyle = '#404a59';
-        ctx.fillRect(1, 10, 32, 3);
-        ctx.fillStyle = '#637185';
-        ctx.fillRect(1, 10, 32, 1);
-        // 5 razor stepped pixel spikes
+        const { c, ctx } = makePixelCanvas(30, 12);
+        ctx.fillStyle = O; ctx.fillRect(0, 8, 30, 4);
+        ctx.fillStyle = '#455061'; ctx.fillRect(1, 9, 28, 2);
         for (let i = 0; i < 5; i++) {
-          const sx = 2 + i * 6;
+          const sx = 2 + i * 5 + i;
           drawMatrix(ctx, [
             '..O..',
-            '..H..',
-            '.OHD.',
-            '.OHD.',
+            '.OHO.',
             '.HMD.',
             'OHMDO',
             'OHMDO',
             'HHMDD',
             'HHMDD'
           ], {
-            O: '#0d1015',
-            H: bloody ? '#d42029' : '#e2ebf5',
-            M: bloody ? '#99131a' : '#aebbc9',
-            D: bloody ? '#660a0f' : '#657385'
+            O,
+            H: bloody ? '#d9212a' : '#dce5f0',
+            M: bloody ? '#9e131b' : '#aebbc9',
+            D: bloody ? '#6e0b10' : '#738294'
           }, sx, 1);
         }
         return c;
@@ -219,60 +148,37 @@ window.Dinker = window.Dinker || {};
       props.spikes_blood = makeSpikes(true);
     }
 
-    // 6. BOUNCE PAD (34x12)
+    // BOUNCE PAD (30x10)
     {
-      const { c, ctx } = makePixelCanvas(34, 12);
-      // Base housing
-      ctx.fillStyle = '#0d1015';
-      ctx.fillRect(0, 8, 34, 4);
-      ctx.fillStyle = '#333c4a';
-      ctx.fillRect(1, 9, 32, 2);
-      // Pixel spring coils
+      const { c, ctx } = makePixelCanvas(30, 10);
+      ctx.fillStyle = O; ctx.fillRect(0, 6, 30, 4);
+      ctx.fillStyle = '#374152'; ctx.fillRect(1, 7, 28, 2);
       ctx.fillStyle = '#9aa8ba';
-      for (let x = 6; x < 28; x += 6) {
-        ctx.fillRect(x, 5, 2, 1);
-        ctx.fillRect(x + 2, 6, 2, 1);
-        ctx.fillRect(x, 7, 2, 1);
-      }
-      // Top striped hazard pad
-      ctx.fillStyle = '#0d1015';
-      ctx.fillRect(0, 0, 34, 5);
-      for (let x = 1; x < 33; x++) {
-        ctx.fillStyle = (((x / 3) | 0) & 1) ? '#e5b249' : '#232830';
-        ctx.fillRect(x, 1, 1, 3);
-      }
-      ctx.fillStyle = '#ffe082';
-      ctx.fillRect(1, 1, 32, 1);
+      ctx.fillRect(6, 4, 2, 2); ctx.fillRect(14, 4, 2, 2); ctx.fillRect(22, 4, 2, 2);
+      ctx.fillStyle = O; ctx.fillRect(0, 0, 30, 5);
+      ctx.fillStyle = '#e5b249'; ctx.fillRect(1, 1, 28, 3);
+      ctx.fillStyle = '#242933';
+      for (let x = 3; x < 27; x += 6) ctx.fillRect(x, 1, 2, 3);
       props.bounce = c;
     }
 
-    // 7. SAWBLADE (25x25) + bloodied variant
+    // SAWBLADE (23x23) + bloody
     {
       const makeSaw = (bloody) => {
-        const { c, ctx } = makePixelCanvas(25, 25);
-        const cx = 12, cy = 12;
-        for (let y = 0; y < 25; y++) {
-          for (let x = 0; x < 25; x++) {
-            const dx = x - cx;
-            const dy = y - cy;
+        const { c, ctx } = makePixelCanvas(23, 23);
+        const cx = 11, cy = 11;
+        for (let y = 0; y < 23; y++) {
+          for (let x = 0; x < 23; x++) {
+            const dx = x - cx, dy = y - cy;
             const dist = Math.hypot(dx, dy);
             const ang = Math.atan2(dy, dx);
-            const tooth = Math.sin(ang * 12) > 0.15 ? 1.8 : -0.6;
-            const r = 10.2 + tooth;
+            const r = 9.4 + (Math.sin(ang * 10) > 0.2 ? 1.7 : -0.5);
             if (dist > r + 0.9) continue;
-            if (dist > r - 0.1) {
-              ctx.fillStyle = '#0e1116';
-            } else if (dist < 2.2) {
-              ctx.fillStyle = '#ff4b3e';
-            } else if (dist < 4.4) {
-              ctx.fillStyle = '#2b3340';
-            } else if (dist > 8.2 && bloody) {
-              ctx.fillStyle = ((x + y) & 1) ? '#b8161f' : '#8a0f16';
-            } else {
-              // Metallic pixel sheen
-              const sheen = Math.sin(ang * 2 + 0.6);
-              ctx.fillStyle = sheen > 0.4 ? '#e3ebf5' : (sheen < -0.3 ? '#7f8fa3' : '#b4c0cf');
-            }
+            if (dist > r - 0.1) ctx.fillStyle = O;
+            else if (dist < 2.2) ctx.fillStyle = '#e05a47';
+            else if (dist < 4.2) ctx.fillStyle = '#2d3542';
+            else if (dist > 7.6 && bloody) ctx.fillStyle = '#b5161e';
+            else ctx.fillStyle = '#c5d0de';
             ctx.fillRect(x, y, 1, 1);
           }
         }
@@ -282,74 +188,58 @@ window.Dinker = window.Dinker || {};
       props.saw_blood = makeSaw(true);
     }
 
-    // 8. THRUSTER (18x10)
+    // THRUSTER (16x9)
     {
-      const { c, ctx } = makePixelCanvas(18, 10);
+      const { c, ctx } = makePixelCanvas(16, 9);
       drawMatrix(ctx, [
-        'O....OOOOOOOOOOOO.',
-        'OO..OHHHHHHHHHHHNO',
-        'OODOMMMMMMMMMMMNNO',
-        'OODOMMMGGMMMMMMNNO',
-        'OODOMMMGGMMMMMMNNO',
-        'OODOMMMMMMMMMMMNNO',
-        'OODODDDDDDDDDDDNNO',
-        'OO..ODDDDDDDDDDDNO',
-        'O....OOOOOOOOOOOO.'
-      ], {
-        O: '#0c0f14', H: '#7c8b9e', M: '#4c5766', D: '#2c333d',
-        N: '#e86f1c', G: '#58d68d'
-      }, 0, 0);
+        'O...OOOOOOOOOO..',
+        'OO.OMMMMMMMMMNO.',
+        'OODOMMMMMMMMMNNO',
+        'OODOMMMGGMMMMNNO',
+        'OODOMMMGGMMMMNNO',
+        'OODOMMMMMMMMMNNO',
+        'OODODDDDDDDDDNNO',
+        'OO.ODDDDDDDDDNO.',
+        'O...OOOOOOOOOO..'
+      ], { O, M: '#546173', D: '#333c4a', N: '#e86f1c', G: '#58d68d' });
       props.thruster = c;
     }
 
-    // 9. AUTO-TURRET BASE (18x18) + HEAD (22x9)
+    // AUTO-TURRET BASE (16x16) + HEAD (20x8)
     {
-      const { c, ctx } = makePixelCanvas(18, 18);
-      ctx.fillStyle = '#0d1015';
-      ctx.fillRect(1, 7, 16, 11);
-      ctx.fillStyle = '#3a4454';
-      ctx.fillRect(2, 8, 14, 9);
-      ctx.fillStyle = '#5a687d';
-      ctx.fillRect(2, 8, 14, 2);
-      ctx.fillStyle = '#222833';
-      ctx.fillRect(4, 11, 10, 4);
-      ctx.fillStyle = '#e5b249';
-      ctx.fillRect(5, 12, 2, 2);
-      ctx.fillRect(11, 12, 2, 2);
+      const { c, ctx } = makePixelCanvas(16, 16);
+      ctx.fillStyle = O; ctx.fillRect(1, 6, 14, 10);
+      ctx.fillStyle = '#404b5c'; ctx.fillRect(2, 7, 12, 8);
+      ctx.fillStyle = '#5c6a80'; ctx.fillRect(2, 7, 12, 2);
       props.turret_base = c;
 
-      const head = makePixelCanvas(22, 9);
+      const head = makePixelCanvas(20, 8);
       drawMatrix(head.ctx, [
-        '.OOOOOOOOOO...........',
-        'OHHHHHHHHHHO..........',
-        'OMMMMMMMRRMO..........',
-        'OMMMMMMMMMMOOOOOOOOOOO',
-        'OMMMMMMMMMMBBBBBBBBBBO',
-        'ODDDDDDDDDDOOOOOOOOOOO',
-        'ODDDDDDDDDDO..........',
-        '.OOOOOOOOOO...........'
-      ], {
-        O: '#0c0f14', H: '#78889c', M: '#4e5c6e', D: '#2f3845',
-        B: '#252c36', R: '#ff3b47'
-      }, 0, 0);
+        '.OOOOOOOOO..........',
+        'OMMMMMMMMO..........',
+        'OMMMMMMRMO..........',
+        'OMMMMMMMMMOOOOOOOOOO',
+        'OMMMMMMMMMBBBBBBBBBO',
+        'ODDDDDDDDDOOOOOOOOOO',
+        '.OOOOOOOOO..........'
+      ], { O, M: '#546378', D: '#333d4a', B: '#262d38', R: '#ff3b47' });
       props.turret_head = head.c;
     }
 
-    // 10. KNIFE (16x6) + bloodied
+    // KNIFE (15x5) + bloody
     {
       const makeKnife = (bloody) => {
-        const { c, ctx } = makePixelCanvas(16, 6);
+        const { c, ctx } = makePixelCanvas(15, 5);
         drawMatrix(ctx, [
-          '.....O..........',
-          'OOOOOGHHHHHHH...',
-          'OWWWWGMMMMMMMMO.',
-          'ODDDDGDDDDDDDO..',
-          'OOOOOG..........',
-          '.....O..........'
+          '....O..........',
+          'OOOOGMMMMMMO...',
+          'OWWWGMMMMMMMO..',
+          'OOOOGDDDDDDO...',
+          '....O..........'
         ], {
-          O: '#0c0f14', W: '#5c4636', D: '#33261d', G: '#738194',
-          H: bloody ? '#c71a24' : '#edf3fa',
-          M: bloody ? '#8f1017' : '#b4c0cf'
+          O, W: '#5e4634', G: '#7a889c',
+          M: bloody ? '#c71a24' : '#dce5f0',
+          D: bloody ? '#8c0f16' : '#9aa8ba'
         });
         return c;
       };
@@ -357,60 +247,158 @@ window.Dinker = window.Dinker || {};
       props.knife_blood = makeKnife(true);
     }
 
-    // 11. FIREARMS (Pistol, Shotgun, SMG)
+    // FIREARMS (clean simplified pixel silhouettes)
     {
       const pistol = makePixelCanvas(12, 8);
       drawMatrix(pistol.ctx, [
-        'OOOOOOOOOOO.',
-        'OHHHHHHHHHHO',
-        'OMMMMMMMMMMO',
-        'OODDOOODDOO.',
+        'OOOOOOOOOO..',
+        'OMMMMMMMMMO.',
+        'ODDDDDDDDDO.',
+        'OODDOOODDO..',
         'OODDO.......',
         'OODDO.......',
         'OOOO........'
-      ], { O: '#0b0e12', H: '#788699', M: '#485363', D: '#29303a' });
+      ], { O, M: '#6e7c91', D: '#3b4452' });
       props.gun_pistol = pistol.c;
 
       const shotgun = makePixelCanvas(22, 7);
       drawMatrix(shotgun.ctx, [
         '.....OOOOOOOOOOOOOOOOO',
-        '.OOOOOHHHHHHHHHHHHHHHO',
-        'OWWWWMMMMMMMMMMMMMMMMO',
-        'OWWWWOOWWWWWWOOOOOOOO.',
-        'OWWWO..OOOOOO.........',
-        'OOOO..................'
-      ], { O: '#0b0e12', H: '#7a889c', M: '#46505e', W: '#996439' });
+        '.OOOOMMMMMMMMMMMMMMMMO',
+        'OWWWODDDDDDDDDDDDDDDDO',
+        'OWWWO..OWWWWOOOOOOOO..',
+        'OWWO...OOOOO..........',
+        'OOO...................'
+      ], { O, M: '#6e7c91', D: '#3a4352', W: '#996439' });
       props.gun_shotgun = shotgun.c;
 
       const smg = makePixelCanvas(16, 9);
       drawMatrix(smg.ctx, [
-        '.OOOOOOOOOOOO...',
-        'OHHHHHHHHHHHHOO.',
-        'OMMMMMMMMMMMMMMO',
-        'OODDOOODDOOOOOO.',
+        '.OOOOOOOOOOO....',
+        'OMMMMMMMMMMMOO..',
+        'ODDDDDDDDDDDDDO.',
+        'OODDOOODDOOOOO..',
         'OODDO..OODO.....',
         'OODDO..OODO.....',
         'OOOO...OODO.....',
         '.......OOOO.....'
-      ], { O: '#0b0e12', H: '#6e7c8f', M: '#3f4957', D: '#232933' });
+      ], { O, M: '#637185', D: '#313a47' });
       props.gun_smg = smg.c;
+
+      const minigun = makePixelCanvas(24, 11);
+      drawMatrix(minigun.ctx, [
+        '..OOOOOOO...............',
+        '.OMMMMMMMOOOOOOOOOOOOOO.',
+        'OMMMYYYYMMBBBBBBBBBBBBO.',
+        'OMMMYYYYMMHHHHHHHHHHHHO.',
+        'OMMMMMMMMBBBBBBBBBBBBBO.',
+        'ODDDDDDDDHHHHHHHHHHHHHO.',
+        'ODDDDDDDDBBBBBBBBBBBBBO.',
+        '.ODDDDDDDOOOOOOOOOOOOOO.',
+        '..OO..OOO...............'
+      ], { O, M: '#546173', D: '#323a47', B: '#2a313d', H: '#7f8fa6', Y: '#e5b249' });
+      props.gun_minigun = minigun.c;
+
+      const railgun = makePixelCanvas(24, 9);
+      drawMatrix(railgun.ctx, [
+        '..OOOOOOOOOOOOOOOOOOOO..',
+        '.OMMMMMMMCCCCCCCCCCCCOO.',
+        'OMMMMMMMMOCCCCCCCCCCCCO.',
+        'OMMMCCCCCMMMMMMMMMMMMMO.',
+        'ODDDDDDDDOCCCCCCCCCCCCO.',
+        '.ODDDDDDDCCCCCCCCCCCCOO.',
+        '..OOOOO..OOOOOOOOOOOOO..',
+        '..OODO..................',
+        '..OOOO..................'
+      ], { O, M: '#58677d', D: '#313b4a', C: '#59c9e8' });
+      props.gun_railgun = railgun.c;
     }
 
-    // 12. EXPLOSIVES (Grenade, C4, Mine, Nuke)
+    // HELD MELEE SPRITES (Katana, Sledgehammer, Chainsaw)
     {
-      const gren = makePixelCanvas(10, 11);
+      const katana = makePixelCanvas(26, 7);
+      drawMatrix(katana.ctx, [
+        '.......O..................',
+        '......OGOOOOOOOOOOOOOOOO..',
+        'OOOOOOGWWWWWWWWWWWWWWWWWO.',
+        'ORRRROGMMMMMMMMMMMMMMMMMOO',
+        'OOOOOOGOOOOOOOOOOOOOOOOO..',
+        '......OG..................',
+        '.......O..................'
+      ], { O, R: '#362d38', G: '#e5b249', W: '#f0f5fc', M: '#b4c2d4' });
+      props.melee_katana = katana.c;
+
+      const katanaB = makePixelCanvas(26, 7);
+      drawMatrix(katanaB.ctx, [
+        '.......O..................',
+        '......OGOOOOOOOOOOOOOOOO..',
+        'OOOOOOGWWWWWWWBBBBBBBBBBO.',
+        'ORRRROGMMMMMMMBBBBBBBBBBOO',
+        'OOOOOOGOOOOOOOOOOOOOOOOO..',
+        '......OG..................',
+        '.......O..................'
+      ], { O, R: '#362d38', G: '#e5b249', W: '#f0f5fc', M: '#b4c2d4', B: '#c71a24' });
+      props.melee_katana_blood = katanaB.c;
+
+      const hammer = makePixelCanvas(20, 12);
+      drawMatrix(hammer.ctx, [
+        '............OOOOOO..',
+        '...........OMMMMMMO.',
+        '...........OMMMMMMO.',
+        '...........ODDDDDDO.',
+        'OOOOOOOOOOOOODDDDO..',
+        'OWWWWWWWWWWWODDDDO..',
+        'OOOOOOOOOOOOODDDDO..',
+        '...........OMMMMMMO.',
+        '...........ODDDDDDO.',
+        '............OOOOOO..'
+      ], { O, W: '#9c6b3e', M: '#6c7a8f', D: '#3c4554' });
+      props.melee_hammer = hammer.c;
+
+      const saw = makePixelCanvas(24, 10);
+      drawMatrix(saw.ctx, [
+        '..OOOOOOO...............',
+        '.ORRRRRRRO.O.O.O.O.O.O..',
+        'ORRRRRRRROWWWWWWWWWWWWO.',
+        'ORRRDDRRROMMMMMMMMMMMMWO',
+        'ORRRDDRRROMMMMMMMMMMMMWO',
+        'ORRRRRRRROWWWWWWWWWWWWO.',
+        '.ODDDDDDDO.O.O.O.O.O.O..',
+        '..OOOOOOO...............'
+      ], { O, R: '#e05a47', D: '#333b47', W: '#dce5f0', M: '#8c99ab' });
+      props.melee_chainsaw = saw.c;
+    }
+
+    // HELD LIQUID SPRAYER & FLAMER
+    {
+      const flamer = makePixelCanvas(20, 9);
+      drawMatrix(flamer.ctx, [
+        '..OOOOOOO...........',
+        '.OFFFFFFFO..........',
+        'OFFFFFFFFOOOOOOOOOO.',
+        'OFFFFFFFFMMMMMMMMMOO',
+        'ODDDDDDDDOOOOOOOOOO.',
+        '..OO..OOO...........',
+        '..OODO..............',
+        '..OOOO..............'
+      ], { O, F: '#e85a2a', M: '#546173', D: '#9e3318' });
+      props.liq_flame = flamer.c;
+    }
+
+    // EXPLOSIVES (Grenade, C4, Mine, Nuke)
+    {
+      const gren = makePixelCanvas(10, 10);
       drawMatrix(gren.ctx, [
         '...OOO....',
         '..OYYYO...',
-        '..OGGGO...',
-        '.OGHGHGO..',
-        'OGHGGGHGO.',
-        'OGGDDDGGGO',
-        'OGHGGGHGO.',
-        'OGGDDDGGGO',
-        '.OGGGGGGO.',
-        '..OOOOOO..'
-      ], { O: '#0d120c', G: '#4c6943', H: '#6d8f61', D: '#33472d', Y: '#d9b54a' });
+        '.OGGGGGO..',
+        'OGGGGGDGO.',
+        'OGGGGGDGO.',
+        'OGGGGGDGO.',
+        'OGDDDDDGO.',
+        '.OGGGGGO..',
+        '..OOOOO...'
+      ], { O, G: '#517047', D: '#364d2f', Y: '#d9b54a' });
       props.grenade = gren.c;
 
       const c4 = makePixelCanvas(12, 8);
@@ -419,248 +407,166 @@ window.Dinker = window.Dinker || {};
         'OTTTBBBBTTTO',
         'OTTTBRRBTTTO',
         'OTTTBRRBTTTO',
-        'ODDDBBBBDDDO',
+        'OTTTBBBBTTTO',
         'ODDDBBBBDDDO',
         'OOOOOOOOOOOO'
-      ], { O: '#0d1014', T: '#c9a45b', D: '#96763b', B: '#252c36', R: '#ff3b30' });
+      ], { O, T: '#c9a45b', D: '#96763b', B: '#252c36', R: '#ff3b30' });
       props.c4 = c4.c;
 
       const mine = makePixelCanvas(14, 6);
       drawMatrix(mine.ctx, [
         '....OOOOOO....',
         '...ORRRRRRO...',
-        '.OOHHHHHHHHOO.',
+        '.OOMMMMMMMMOO.',
         'OMMMMMMMMMMMMO',
         'ODDDDDDDDDDDDO',
         'OOOOOOOOOOOOOO'
-      ], { O: '#0c0f14', H: '#788596', M: '#4c5663', D: '#2c333d', R: '#ff3b30' });
+      ], { O, M: '#586475', D: '#333c4a', R: '#ff3b30' });
       props.mine = mine.c;
 
-      const nuke = makePixelCanvas(20, 14);
+      const nuke = makePixelCanvas(18, 12);
       drawMatrix(nuke.ctx, [
-        '.OOOOOOOOOOOOOOOOOO.',
-        'OHHHHHHHHHHHHHHHHHHO',
-        'OYYKKYYKKYYKKYYKKYYO',
-        'OMMMMMMMMMMMMMMMMMMO',
-        'OMMMMMOOOOOOOOMMMMMO',
-        'OMMMMMORRRRRROMMMMMO',
-        'OMMMMMORWWWROMMMMMMO',
-        'OMMMMMORRRRRROMMMMMO',
-        'OMMMMMOOOOOOOOMMMMMO',
-        'ODDDDDDDDDDDDDDDDDDO',
-        'OYYKKYYKKYYKKYYKKYYO',
-        'ODDDDDDDDDDDDDDDDDDO',
-        '.OOOOOOOOOOOOOOOOOO.'
-      ], {
-        O: '#0b0e12', H: '#697587', M: '#3f4754', D: '#272d36',
-        Y: '#e5b249', K: '#181c22', R: '#ff4f2e', W: '#ffd285'
-      });
+        '.OOOOOOOOOOOOOOOO.',
+        'OMMMMMMMMMMMMMMMMO',
+        'OYYKKYYKKYYKKYYKKO',
+        'OMMMMMOOOOOOMMMMMO',
+        'OMMMMMORRRROMMMMMO',
+        'OMMMMMORWWRMOMMMMO',
+        'OMMMMMORRRROMMMMMO',
+        'OMMMMMOOOOOOMMMMMO',
+        'OYYKKYYKKYYKKYYKKO',
+        'ODDDDDDDDDDDDDDDDO',
+        '.OOOOOOOOOOOOOOOO.'
+      ], { O, M: '#454e5e', D: '#2a313b', Y: '#e5b249', K: '#181c22', R: '#ff4f2e', W: '#ffd285' });
       props.nuke = nuke.c;
     }
 
     return props;
   }
 
-  // Bake crisp pixel-art ragdoll body parts for every archetype (Subject, Civilian, Guard, Heavy, Android)
+  // Simplified, FLAT-TO-CAMERA People Playground-inspired Ragdoll Sprites!
+  // Clean flat colors, crisp 1px dark pixel outline, minimal noise, symmetrical front-facing silhouettes.
   function buildRagdollSprites() {
     const map = {};
+    const O = '#0c0f14';
+
     for (const [type, cfg] of Object.entries(D.ARCHETYPES)) {
       const s = {};
       const skin = cfg.skin;
-      const skinHi = shadeHex(skin, 22);
-      const skinSh = shadeHex(skin, -26);
-      const backSkin = cfg.skinShade;
-      const backSh = shadeHex(backSkin, -22);
+      const skinSh = shadeHex(skin, -18);
       const torso = cfg.torsoColor;
-      const torsoHi = shadeHex(torso, 20);
-      const torsoSh = shadeHex(torso, -26);
+      const torsoSh = shadeHex(torso, -18);
       const pelvis = cfg.pelvisColor;
-      const pelvisHi = shadeHex(pelvis, 18);
-      const pelvisSh = shadeHex(pelvis, -22);
-      const out = '#0c0f14';
+      const pelvisSh = shadeHex(pelvis, -16);
 
-      // HEAD (13x13 pixel rounded head sprite!)
+      // FLAT-TO-CAMERA PIXEL HEAD (12x12 clean rounded-square pixel silhouette)
       {
-        const { c, ctx } = makePixelCanvas(13, 13);
-        const rows = [
-          '....OOOOO....',
-          '..OOHHHSSOO..',
-          '.OHHHSSSSSSO.',
-          '.OHSSSSSSSSO.',
-          'OHSSSSSSSSSSO',
-          'OHSSSSSSSSSSO',
-          'OHSSSSSSSSSSO',
-          'OSSSSSSSSSSDO',
-          'OSSSSSSSSSSDO',
-          '.OSSSSSSSSDO.',
-          '.OSSSSSSSDDO.',
-          '..OOSSSSDOO..',
-          '....OOOOO....'
-        ];
-        drawMatrix(ctx, rows, { O: out, H: skinHi, S: skin, D: skinSh });
+        const { c, ctx } = makePixelCanvas(12, 12);
+        drawMatrix(ctx, [
+          '..OOOOOOOO..',
+          '.OSSSSSSSSO.',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSSO',
+          'OSSSSSSSSSDO',
+          '.OSSSSSSSDO.',
+          '..OOOOOOOO..'
+        ], { O, S: skin, D: skinSh });
 
-        // Archetype head flair (Guard tactical helmet, Android metallic seams, Civilian hair)
+        // Clean minimal archetype hat/accent (flat & simple!)
         if (type === 'guard') {
-          drawMatrix(ctx, [
-            '....OOOOO....',
-            '..OOVVVVVOO..',
-            '.OVVBBBBBBVO.',
-            '.OBBBBBBBBBO.',
-            'OBBBBBBBBBBB.'
-          ], { O: out, V: '#4d606e', B: '#2a3742' });
-        } else if (type === 'civilian') {
-          drawMatrix(ctx, [
-            '....OOOOO....',
-            '..OOHHHHHOO..',
-            '.OHHHHHHHHHO.',
-            '.OHH.........'
-          ], { O: out, H: '#4a3525' });
+          ctx.fillStyle = '#25313b';
+          ctx.fillRect(1, 1, 10, 3);
+          ctx.fillStyle = O;
+          ctx.fillRect(0, 3, 12, 1);
         } else if (type === 'android') {
-          // Metallic plate seam
-          ctx.fillStyle = '#3e4e5e';
-          ctx.fillRect(6, 1, 1, 3);
-          ctx.fillRect(2, 8, 9, 1);
+          ctx.fillStyle = '#334252';
+          ctx.fillRect(1, 9, 10, 1);
         }
         s.head = c;
       }
 
-      // TORSO (11x16)
+      // FLAT-TO-CAMERA TORSO (12x15 clean flat pixel block)
       {
-        const { c, ctx } = makePixelCanvas(11, 16);
-        ctx.fillStyle = out;
-        ctx.fillRect(0, 0, 11, 16);
-        ctx.fillStyle = torso;
-        ctx.fillRect(1, 1, 9, 14);
-        // Pixel highlight & shade
-        ctx.fillStyle = torsoHi;
-        ctx.fillRect(1, 1, 2, 14);
-        ctx.fillRect(1, 1, 8, 1);
-        ctx.fillStyle = torsoSh;
-        ctx.fillRect(8, 1, 2, 14);
-        ctx.fillRect(1, 14, 9, 1);
-        // Collar / neckline pixel detail
-        ctx.fillStyle = skinSh;
-        ctx.fillRect(4, 1, 3, 1);
+        const { c, ctx } = makePixelCanvas(12, 15);
+        ctx.fillStyle = O; ctx.fillRect(0, 0, 12, 15);
+        ctx.fillStyle = torso; ctx.fillRect(1, 1, 10, 13);
+        // Subtle 1px right-edge flat shadow only
+        ctx.fillStyle = torsoSh; ctx.fillRect(10, 1, 1, 13);
 
         if (type === 'guard') {
-          // Tactical armor vest & amber badge
-          ctx.fillStyle = '#1f2930';
-          ctx.fillRect(2, 2, 7, 11);
-          ctx.fillStyle = '#2e3d47';
-          ctx.fillRect(2, 2, 6, 1);
+          ctx.fillStyle = '#222d36';
+          ctx.fillRect(2, 2, 8, 10);
           ctx.fillStyle = cfg.accentColor;
-          ctx.fillRect(6, 4, 2, 2);
-          ctx.fillStyle = '#12181c';
-          ctx.fillRect(2, 8, 7, 1);
+          ctx.fillRect(7, 4, 2, 2);
         } else if (type === 'android') {
-          // Robotic chest chassis & glowing cyan power core
-          ctx.fillStyle = '#212b36';
-          ctx.fillRect(2, 2, 7, 11);
           ctx.fillStyle = '#59c9e8';
-          ctx.fillRect(4, 5, 3, 3);
-          ctx.fillStyle = '#c4f8ff';
-          ctx.fillRect(5, 6, 1, 1);
+          ctx.fillRect(5, 5, 2, 2);
         } else if (type === 'subject') {
-          // Minimalist lab subject rib contour & crimson marker
-          ctx.fillStyle = '#b1bac4';
-          ctx.fillRect(3, 5, 5, 1);
-          ctx.fillRect(3, 8, 5, 1);
           ctx.fillStyle = cfg.accentColor;
-          ctx.fillRect(6, 3, 2, 1);
-        } else if (type === 'heavy') {
-          // Heavy strap harness
-          ctx.fillStyle = '#2d2422';
-          ctx.fillRect(2, 1, 2, 14);
-          ctx.fillRect(7, 1, 2, 14);
-          ctx.fillStyle = '#8c7560';
-          ctx.fillRect(4, 7, 3, 2);
-        } else if (type === 'civilian') {
-          // Shirt collar & pocket
-          ctx.fillStyle = '#3e5975';
-          ctx.fillRect(5, 2, 1, 12);
-          ctx.fillStyle = '#7398bd';
-          ctx.fillRect(6, 4, 2, 2);
+          ctx.fillRect(7, 3, 2, 1);
         }
         s.torso = c;
       }
 
-      // PELVIS (10x9)
+      // FLAT-TO-CAMERA PELVIS (10x8)
       {
-        const { c, ctx } = makePixelCanvas(10, 9);
-        ctx.fillStyle = out;
-        ctx.fillRect(0, 0, 10, 9);
-        ctx.fillStyle = pelvis;
-        ctx.fillRect(1, 1, 8, 7);
-        ctx.fillStyle = pelvisHi;
-        ctx.fillRect(1, 1, 2, 7);
-        ctx.fillStyle = pelvisSh;
-        ctx.fillRect(7, 1, 2, 7);
-        // Pixel belt
-        ctx.fillStyle = '#1b1f26';
-        ctx.fillRect(1, 1, 8, 2);
-        ctx.fillStyle = '#9aa6b5';
-        ctx.fillRect(4, 1, 2, 2);
+        const { c, ctx } = makePixelCanvas(10, 8);
+        ctx.fillStyle = O; ctx.fillRect(0, 0, 10, 8);
+        ctx.fillStyle = pelvis; ctx.fillRect(1, 1, 8, 6);
+        ctx.fillStyle = pelvisSh; ctx.fillRect(8, 1, 1, 6);
         s.pelvis = c;
       }
 
-      // Helper for limb segments (front & back shades, optional sleeve/boot/hand!)
-      const makeLimbSprite = (w, h, col, colHi, colSh, opts = {}) => {
+      // Clean simplified flat limb generator (identical front-facing left/right readability!)
+      const makeLimb = (w, h, col, shade, opts = {}) => {
         const { c, ctx } = makePixelCanvas(w, h);
-        ctx.fillStyle = out;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = col;
-        ctx.fillRect(1, 1, w - 2, h - 2);
-        ctx.fillStyle = colHi;
-        ctx.fillRect(1, 1, 1, h - 2);
-        ctx.fillStyle = colSh;
-        ctx.fillRect(w - 2, 1, 1, h - 2);
+        ctx.fillStyle = O; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = col; ctx.fillRect(1, 1, w - 2, h - 2);
+        ctx.fillStyle = shade; ctx.fillRect(w - 2, 1, 1, h - 2);
 
         if (opts.sleeve) {
           ctx.fillStyle = opts.sleeve;
-          ctx.fillRect(1, 1, w - 2, Math.floor(h * 0.55));
+          ctx.fillRect(1, 1, w - 2, Math.floor(h * 0.5));
         }
         if (opts.pants) {
           ctx.fillStyle = opts.pants;
           ctx.fillRect(1, 1, w - 2, h - 2);
-          ctx.fillStyle = shadeHex(opts.pants, 16);
-          ctx.fillRect(1, 1, 1, h - 2);
-        }
-        if (opts.hand) {
-          ctx.fillStyle = shadeHex(col, -12);
-          ctx.fillRect(1, h - 4, w - 2, 3);
+          ctx.fillStyle = shadeHex(opts.pants, -16);
+          ctx.fillRect(w - 2, 1, 1, h - 2);
         }
         if (opts.boot) {
-          ctx.fillStyle = '#1d222b';
-          ctx.fillRect(1, h - 5, w - 2, 4);
-          ctx.fillStyle = '#384152';
-          ctx.fillRect(1, h - 5, 2, 1);
+          ctx.fillStyle = '#1f242e';
+          ctx.fillRect(1, h - 4, w - 2, 3);
         }
         return c;
       };
 
-      const sleeveCol = (type === 'guard' || type === 'civilian' || type === 'heavy') ? torso : null;
-      const pantsCol = (type === 'guard' || type === 'civilian' || type === 'heavy') ? pelvis : null;
+      const sleeve = (type === 'guard' || type === 'civilian') ? torso : null;
+      const pants = (type === 'guard' || type === 'civilian' || type === 'heavy') ? pelvis : null;
 
-      s.uArmR = makeLimbSprite(5, 13, skin, skinHi, skinSh, { sleeve: sleeveCol });
-      s.uArmL = makeLimbSprite(5, 13, backSkin, skin, backSh, { sleeve: sleeveCol ? shadeHex(sleeveCol, -18) : null });
-      s.fArmR = makeLimbSprite(5, 12, skin, skinHi, skinSh, { hand: true });
-      s.fArmL = makeLimbSprite(5, 12, backSkin, skin, backSh, { hand: true });
+      s.uArmL = makeLimb(5, 12, skin, skinSh, { sleeve });
+      s.uArmR = makeLimb(5, 12, skin, skinSh, { sleeve });
+      s.fArmL = makeLimb(5, 12, skin, skinSh);
+      s.fArmR = makeLimb(5, 12, skin, skinSh);
 
-      s.thighR = makeLimbSprite(6, 15, skin, skinHi, skinSh, { pants: pantsCol });
-      s.thighL = makeLimbSprite(6, 15, backSkin, skin, backSh, { pants: pantsCol ? shadeHex(pantsCol, -18) : null });
-      s.shinR = makeLimbSprite(6, 15, skin, skinHi, skinSh, { pants: pantsCol, boot: type !== 'subject' });
-      s.shinL = makeLimbSprite(6, 15, backSkin, skin, backSh, { pants: pantsCol ? shadeHex(pantsCol, -18) : null, boot: type !== 'subject' });
+      s.thighL = makeLimb(5, 14, skin, skinSh, { pants });
+      s.thighR = makeLimb(5, 14, skin, skinSh, { pants });
+      s.shinL = makeLimb(5, 14, skin, skinSh, { pants, boot: type !== 'subject' });
+      s.shinR = makeLimb(5, 14, skin, skinSh, { pants, boot: type !== 'subject' });
 
       map[type] = s;
     }
     return map;
   }
 
-  // Bake crisp 16x16 retro pixel-art cursors for every sandbox action & UI state
+  // Crisp 16x16 retro pixel cursors for UI, grab, pan, links, god powers, and liquid tools
   function buildCursorSprites() {
     const cur = {};
-
-    // Helper: create a cursor sprite + hotspot (in art pixels, rendered at 2x = 32x32 screen px)
     const makeCur = (rows, pal, hx, hy) => {
       const h = rows.length;
       const w = rows[0].length;
@@ -669,7 +575,6 @@ window.Dinker = window.Dinker || {};
       return { canvas: c, w, h, hx, hy };
     };
 
-    // 1. Classic retro pixel arrow (over HUD panels)
     cur.arrow = makeCur([
       'OO..............',
       'OWO.............',
@@ -689,7 +594,6 @@ window.Dinker = window.Dinker || {};
       '.......OO.......'
     ], { O: '#0a0d12', W: '#edf2fa' }, 1, 1);
 
-    // 2. Retro pixel pointing finger (over clickable buttons)
     cur.point = makeCur([
       '....OO..........',
       '...OWWO.........',
@@ -709,7 +613,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#edf2fa' }, 4, 1);
 
-    // 3. Open pixel hand (GRAB tool idle / ready)
     cur.hand_open = makeCur([
       '......OO........',
       '....OOWWOO......',
@@ -729,7 +632,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#dce3ee' }, 7, 7);
 
-    // 4. Highlighted ready open hand (hovering over grabbable NPC/prop)
     cur.hand_hover = makeCur([
       '......OO........',
       '....OOWWOO......',
@@ -749,7 +651,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#fff2cc' }, 7, 7);
 
-    // 5. Clenched pixel fist (actively grabbing!)
     cur.hand_grab = makeCur([
       '................',
       '................',
@@ -769,7 +670,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#ffb79e' }, 7, 7);
 
-    // 6. Four-way retro camera pan arrows
     cur.pan = makeCur([
       '.......OO.......',
       '......OWWO......',
@@ -789,87 +689,6 @@ window.Dinker = window.Dinker || {};
       '.......OO.......'
     ], { O: '#0a0d12', W: '#dce3ee' }, 7, 7);
 
-    // 7. Pixel knife / blade slash cursor
-    cur.blade = makeCur([
-      'OO..............',
-      'OWO.............',
-      'OHWO............',
-      '.OHWO...........',
-      '..OHWO..........',
-      '...OHWO.........',
-      '....OHWO........',
-      '.....OHWO.......',
-      '......OHWOO.....',
-      '.......OGGGO....',
-      '........OGGO....',
-      '.........OBBO...',
-      '..........OBBO..',
-      '...........OBBO.',
-      '............OO..',
-      '................'
-    ], { O: '#0a0d12', W: '#ffffff', H: '#b8c6d9', G: '#e5b249', B: '#6e4d34' }, 1, 1);
-
-    // 8. Pixel sledgehammer cursor
-    cur.hammer = makeCur([
-      '....OOOOOO......',
-      '...OHHHHHHO.....',
-      '..OHMMMMMMHO....',
-      '..OMMMMMMMMO....',
-      '...OODDDDOO.....',
-      '......OBBO......',
-      '.......OBBO.....',
-      '........OBBO....',
-      '.........OBBO...',
-      '..........OBBO..',
-      '...........OBBO.',
-      '............OBO.',
-      '.............O..',
-      '................',
-      '................',
-      '................'
-    ], { O: '#0a0d12', H: '#9ba9bd', M: '#5f6c7d', D: '#38414f', B: '#a36e40' }, 5, 3);
-
-    // 9. Pixel chainsaw teeth cursor
-    cur.chainsaw = makeCur([
-      '.O.O.O..........',
-      'OWWWWWOO........',
-      '.OSSSSSWOO......',
-      '..OSSSSSWOO.....',
-      '...OSSSSSRRO....',
-      '....OSSSSRRRO...',
-      '.....OOTTRRRRO..',
-      '.......OTRRRRRO.',
-      '........ORRRRRO.',
-      '.........OORROO.',
-      '...........OO...',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................'
-    ], { O: '#0a0d12', W: '#edf2fa', S: '#9aa8ba', R: '#e05a47', T: '#38414f' }, 2, 2);
-
-    // 10. Pixel spawn reticle
-    cur.spawn = makeCur([
-      'OOOO........OOOO',
-      'OWWO........OWWO',
-      'OWO..........OWO',
-      'OO............OO',
-      '.......OO.......',
-      '.......OWO......',
-      '.......OWO......',
-      '....OOOWWWOOO...',
-      '....OWWWWWWWWO..',
-      '....OOOWWWOOO...',
-      '.......OWO......',
-      '.......OWO......',
-      'OO............OO',
-      'OWO..........OWO',
-      'OWWO........OWWO',
-      'OOOO........OOOO'
-    ], { O: '#0a0d12', W: '#7be3ff' }, 7, 7);
-
-    // 11. Pixel link / tether wrench
     cur.link = makeCur([
       '.....OOOOOO.....',
       '....OWWWWWWO....',
@@ -889,7 +708,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#e5c17c' }, 7, 7);
 
-    // 12. Pixel activate bolt
     cur.activate = makeCur([
       '.......OOOO.....',
       '......OGGGO.....',
@@ -909,7 +727,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', G: '#58d68d' }, 7, 6);
 
-    // 13. Pixel delete X cursor
     cur.erase = makeCur([
       '................',
       '.OOO........OOO.',
@@ -929,27 +746,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', R: '#ff5247' }, 7, 7);
 
-    // 14. Pixel bomb / explosive placement reticle
-    cur.explosive = makeCur([
-      '..........OO....',
-      '.........OYYO...',
-      '........O.OO....',
-      '......OOOO......',
-      '....OODDDDOO....',
-      '...ODHDDDDDDO...',
-      '..ODHHDDDDDDDO..',
-      '..ODHDDDDDDDDO..',
-      '..ODDDDDDDDDDO..',
-      '..ODDDDDDDDDDO..',
-      '...ODDDDDDDDO...',
-      '....OODDDDOO....',
-      '......OOOO......',
-      '................',
-      '................',
-      '................'
-    ], { O: '#0a0d12', D: '#3a424e', H: '#8c99ab', Y: '#ff6e42' }, 7, 8);
-
-    // 15. Pixel liquid pipette/dropper (colorized dynamically at draw time!)
     cur.dropper = makeCur([
       '................',
       '..........OOOO..',
@@ -969,27 +765,6 @@ window.Dinker = window.Dinker || {};
       '................'
     ], { O: '#0a0d12', W: '#dce3ee', G: '#4a5566' }, 1, 13);
 
-    // 16. Pixel flame nozzle
-    cur.flame = makeCur([
-      '.......OO.......',
-      '......OYYO......',
-      '.....OYYYYO.....',
-      '....OYWWYYYO....',
-      '...OYWWWWYYYO...',
-      '..OORWWWWYROO...',
-      '..ORRWWWWYRRO...',
-      '..ORRWWWWYRRO...',
-      '..ORRRWWWRRRO...',
-      '...ORRRRRRRO....',
-      '....OORRRROO....',
-      '......OOOO......',
-      '................',
-      '................',
-      '................',
-      '................'
-    ], { O: '#0a0d12', W: '#fff4bd', Y: '#ffb732', R: '#ff4f2e' }, 7, 7);
-
-    // 17. Pixel vacuum drain cursor
     cur.drain = makeCur([
       '....OOOOOOOO....',
       '..OOWWWWWWWWOO..',
@@ -1007,7 +782,7 @@ window.Dinker = window.Dinker || {};
       '................',
       '................',
       '................'
-    ], { O: '#0a0d12', W: '#8fa1b8' }, 7, 5);
+    ], { O: '#0a0d12', W: '#8fa1b8' }, 7, 7);
 
     return cur;
   }

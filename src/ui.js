@@ -123,6 +123,7 @@ window.Dinker = window.Dinker || {};
       if (!info) return;
       this.game.activeTool = toolId;
       this.game.linkStart = null;
+      this.game.heldWeaponBlood = 0;
       this.elActiveTool.textContent = info.label;
       this.elHint.textContent = info.hint;
 

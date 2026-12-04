@@ -82,12 +82,12 @@ window.Dinker = window.Dinker || {};
     }
 
     _buildFacilityBackdrop() {
-      // Half-res authentic pixel-art canvas (1200x540) scaled crisp 2x with imageSmoothingEnabled = false
+      // Simplified, clean People Playground-style dark industrial grid chamber (half-res 2x crisp pixels, ZERO text!)
       const S = 0.5;
       const W = (CFG.WORLD_W * S) | 0;
       const H = (CFG.WORLD_H * S) | 0;
       const T = (CFG.WALL_THICKNESS * S) | 0;
-      const tile = (CFG.TILE_SIZE * S) | 0; // 32x32 pixel concrete panels
+      const tile = (CFG.TILE_SIZE * S) | 0;
 
       const c = document.createElement('canvas');
       c.width = W;
@@ -95,145 +95,74 @@ window.Dinker = window.Dinker || {};
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
 
-      // Dark base chamber wall
-      g.fillStyle = '#12161c';
+      // Clean matte dark chamber backdrop
+      g.fillStyle = '#14181f';
       g.fillRect(0, 0, W, H);
 
-      // Deterministic pixel hash for subtle concrete grain
-      const hash = (x, y) => {
-        let n = (x * 374761393 + y * 668265263) ^ 0x5bf03635;
-        n = (n ^ (n >> 13)) * 1274126177;
-        return ((n ^ (n >> 16)) >>> 0) / 4294967295;
-      };
-
-      // Tiled pixel-art brutalist concrete panels (zero text!)
+      // Minimalist clean tiled grid panels (no busy noise/speckles!)
       for (let y = T; y < H - T; y += tile) {
         for (let x = T; x < W - T; x += tile) {
           const checker = (((x / tile) | 0) + ((y / tile) | 0)) & 1;
-          g.fillStyle = checker ? '#171c24' : '#141920';
+          g.fillStyle = checker ? '#171c24' : '#151a22';
           g.fillRect(x, y, tile, tile);
 
-          // Crisp 1-texel concrete seam groove & top/left highlight
-          g.fillStyle = '#0f1318';
+          // Crisp 1-texel seam line
+          g.fillStyle = '#10141a';
           g.fillRect(x, y + tile - 1, tile, 1);
           g.fillRect(x + tile - 1, y, 1, tile);
-          g.fillStyle = '#1e2530';
-          g.fillRect(x, y, tile - 1, 1);
-          g.fillRect(x, y, 1, tile - 1);
-
-          // Subtle pixel concrete grain speckles inside each tile
-          for (let k = 0; k < 5; k++) {
-            const rx = x + 2 + ((hash(x + k * 7, y + k * 13) * (tile - 4)) | 0);
-            const ry = y + 2 + ((hash(y + k * 11, x + k * 5) * (tile - 4)) | 0);
-            g.fillStyle = (k & 1) ? '#1c222c' : '#10141a';
-            g.fillRect(rx, ry, 1, 1);
-          }
-
-          // Corner steel bolts on 4x4 concrete slab intersections
-          if (((x - T) % (tile * 4)) === 0 && ((y - T) % (tile * 4)) === 0) {
-            g.fillStyle = '#252e3b';
-            g.fillRect(x + 2, y + 2, 2, 2);
-            g.fillStyle = '#0d1014';
-            g.fillRect(x + 3, y + 3, 1, 1);
-          }
         }
       }
 
-      // Vertical recessed steel I-beam columns
-      for (let x = T + 128; x < W - T; x += 256) {
-        g.fillStyle = '#0e1117';
-        g.fillRect(x - 7, T, 14, H - T * 2);
-        g.fillStyle = '#1d2430';
-        g.fillRect(x - 7, T, 2, H - T * 2);
-        g.fillStyle = '#181e28';
-        g.fillRect(x + 5, T, 2, H - T * 2);
-        // Periodic bolt plates along columns
-        for (let by = T + 32; by < H - T - 16; by += 64) {
-          g.fillStyle = '#242c38';
-          g.fillRect(x - 5, by, 10, 4);
-          g.fillStyle = '#0a0d11';
-          g.fillRect(x - 4, by + 1, 1, 1);
-          g.fillRect(x + 3, by + 1, 1, 1);
-        }
+      // Simple vertical structural seams
+      for (let x = T + 160; x < W - T; x += 320) {
+        g.fillStyle = '#10141a';
+        g.fillRect(x - 4, T, 8, H - T * 2);
+        g.fillStyle = '#1c222d';
+        g.fillRect(x - 4, T, 1, H - T * 2);
       }
 
-      // Pixel recessed industrial air vents (upper wall)
-      for (let x = T + 80; x < W - T - 80; x += 256) {
-        const vx = x;
-        const vy = T + 72;
-        g.fillStyle = '#0a0d12';
-        g.fillRect(vx, vy, 48, 22);
-        g.fillStyle = '#242d3a';
-        g.fillRect(vx, vy, 48, 1);
-        g.fillRect(vx, vy, 1, 22);
-        g.fillStyle = '#151a22';
-        g.fillRect(vx, vy + 21, 48, 1);
-        g.fillRect(vx + 47, vy, 1, 22);
-        for (let s = 3; s < 20; s += 4) {
-          g.fillStyle = '#1b222e';
-          g.fillRect(vx + 3, vy + s, 42, 2);
-          g.fillStyle = '#263040';
-          g.fillRect(vx + 3, vy + s, 42, 1);
-        }
-      }
-
-      // Subtle stepped pixel-art light cones from overhead ceiling lamps (no smooth vectors!)
+      // Soft stepped overhead light shafts
       for (let lx = T + 120; lx < W - T - 60; lx += 240) {
-        const bands = [
-          { y0: T + 5, y1: T + 120, halfTop: 18, halfBot: 54, a: 0.045 },
-          { y0: T + 120, y1: H - T - 80, halfTop: 54, halfBot: 96, a: 0.025 },
-          { y0: H - T - 80, y1: H - T, halfTop: 96, halfBot: 112, a: 0.015 }
-        ];
-        for (const b of bands) {
-          g.fillStyle = `rgba(185, 218, 250, ${b.a})`;
-          for (let y = b.y0; y < b.y1; y += 2) {
-            const t = (y - b.y0) / (b.y1 - b.y0);
-            const hw = (b.halfTop + (b.halfBot - b.halfTop) * t) | 0;
-            g.fillRect(lx - hw, y, hw * 2, 2);
-          }
+        g.fillStyle = 'rgba(185, 215, 245, 0.032)';
+        for (let y = T + 5; y < H - T; y += 4) {
+          const t = (y - T) / (H - T * 2);
+          const hw = (18 + t * 88) | 0;
+          g.fillRect(lx - hw, y, hw * 2, 4);
         }
       }
 
-      // Solid outer steel-concrete walls & floor
-      g.fillStyle = '#090c10';
+      // Solid outer walls & floor
+      g.fillStyle = '#0a0d11';
       g.fillRect(0, 0, W, T);
       g.fillRect(0, H - T, W, T);
       g.fillRect(0, 0, T, H);
       g.fillRect(W - T, 0, T, H);
 
-      // Heavy pixel steel floor deck
-      g.fillStyle = '#212834';
-      g.fillRect(T, H - T, W - T * 2, 5);
+      // Clean steel floor plate + simple hazard edge
+      g.fillStyle = '#242c38';
+      g.fillRect(T, H - T, W - T * 2, 4);
       g.fillStyle = '#333e50';
       g.fillRect(T, H - T, W - T * 2, 1);
-      g.fillStyle = '#151921';
-      g.fillRect(T, H - T + 4, W - T * 2, 1);
-
-      // Crisp pixel-stepped diagonal hazard trim under floor deck
       for (let x = T; x < W - T; x++) {
-        for (let y = 0; y < 4; y++) {
+        for (let y = 0; y < 3; y++) {
           const stripe = (((x + y) / 6) | 0) & 1;
-          g.fillStyle = stripe ? '#785a1c' : '#14181f';
-          g.fillRect(x, H - T + 5 + y, 1, 1);
+          g.fillStyle = stripe ? '#70551d' : '#13171d';
+          g.fillRect(x, H - T + 4 + y, 1, 1);
         }
       }
 
-      // Inner crisp pixel border frame around chamber
-      g.fillStyle = '#2b3442';
+      // Clean chamber inner outline
+      g.fillStyle = '#293240';
       g.fillRect(T - 1, T - 1, W - T * 2 + 2, 1);
       g.fillRect(T - 1, T - 1, 1, H - T * 2 + 2);
       g.fillRect(W - T, T - 1, 1, H - T * 2 + 2);
 
-      // Pixel overhead industrial cage lights
+      // Minimal pixel ceiling light strips
       for (let lx = T + 120; lx < W - T - 60; lx += 240) {
-        g.fillStyle = '#232b38';
-        g.fillRect(lx - 21, T, 42, 5);
-        g.fillStyle = '#131820';
-        g.fillRect(lx - 19, T + 1, 38, 3);
+        g.fillStyle = '#242c38';
+        g.fillRect(lx - 18, T, 36, 4);
         g.fillStyle = '#d7ecff';
-        g.fillRect(lx - 17, T + 3, 34, 2);
-        g.fillStyle = '#89b4db';
-        g.fillRect(lx - 17, T + 5, 34, 1);
+        g.fillRect(lx - 15, T + 2, 30, 2);
       }
 
       return c;
@@ -389,70 +318,74 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 4. FIREARMS -> dynamic recoiling retro pixel tactical crosshair!
+      // 4. FIREARMS -> ACTUALLY HOLD THE PIXEL-ART GUN ON YOUR MOUSE (with live recoil & barrel aim pip!)
       if (tool.startsWith('gun_')) {
-        const isRail = tool === 'gun_railgun';
-        const isShotgun = tool === 'gun_shotgun';
-        const col = isRail ? '#7be3ff' : (mouse.down ? '#ff8b66' : '#ffe294');
-        const gap = Math.round((isShotgun ? 8 : 5) + (game.cursorRecoil || 0));
-        const arm = isRail ? 10 : 8;
+        const S = D.Sprites.props;
+        const spr = S[tool] || S.gun_pistol;
+        const dir = game.weaponFacing || 1;
+        const recoil = game.cursorRecoil || 0;
+        const w = spr.width * SCALE;
+        const h = spr.height * SCALE;
 
-        // Crisp 1px dark outline + 2px pixel bars
-        const bar = (x, y, w, h) => {
-          cctx.fillStyle = '#0a0d12';
-          cctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-          cctx.fillStyle = col;
-          cctx.fillRect(x, y, w, h);
-        };
-        bar(sx - gap - arm, sy - 1, arm, 2);
-        bar(sx + gap, sy - 1, arm, 2);
-        bar(sx - 1, sy - gap - arm, 2, arm);
-        bar(sx - 1, sy + gap, 2, arm);
-        // Center 2px pixel dot
+        cctx.save();
+        // Position barrel tip right behind cursor hotspot (sx, sy) with live recoil kickback & muzzle climb!
+        cctx.translate(sx - dir * (12 + recoil * 0.8), sy + 2);
+        cctx.scale(dir, 1);
+        cctx.rotate(-recoil * 0.025);
+        cctx.drawImage(spr, -w + 4, -h * 0.5, w, h);
+        cctx.restore();
+
+        // Crisp 2px pixel aim dot right at exact click point (sx, sy)
         cctx.fillStyle = '#0a0d12';
         cctx.fillRect(sx - 2, sy - 2, 4, 4);
-        cctx.fillStyle = '#ffffff';
+        cctx.fillStyle = tool === 'gun_railgun' ? '#7be3ff' : '#ffe294';
         cctx.fillRect(sx - 1, sy - 1, 2, 2);
-
-        // Extra shotgun spread corners
-        if (isShotgun) {
-          const d = gap + 5;
-          for (const [cx, cy] of [[-d, -d], [d - 2, -d], [-d, d - 2], [d - 2, d - 2]]) {
-            cctx.fillStyle = '#0a0d12';
-            cctx.fillRect(sx + cx - 1, sy + cy - 1, 4, 4);
-            cctx.fillStyle = col;
-            cctx.fillRect(sx + cx, sy + cy, 2, 2);
-          }
-        }
         cctx.restore();
         return;
       }
 
-      // 5. BLADES & MELEE -> knife/katana, sledgehammer, or vibrating chainsaw
-      if (tool === 'melee_chainsaw') {
-        const jx = mouse.down ? ((Math.random() * 5 - 2) | 0) : 0;
-        const jy = mouse.down ? ((Math.random() * 5 - 2) | 0) : 0;
-        blit(C.chainsaw, jx, jy);
+      // 5. BLADES & MELEE -> ACTUALLY HOLD THE PIXEL-ART KATANA, KNIFE, SLEDGE, OR CHAINSAW ON YOUR MOUSE!
+      if (tool.startsWith('melee_')) {
+        const S = D.Sprites.props;
+        const dir = game.weaponFacing || 1;
+        const bloody = game.heldWeaponBlood > 0.25;
+        let spr = S.knife;
+        if (tool === 'melee_knife') spr = bloody ? S.knife_blood : S.knife;
+        else if (tool === 'melee_katana') spr = bloody ? S.melee_katana_blood : S.melee_katana;
+        else if (tool === 'melee_hammer') spr = S.melee_hammer;
+        else if (tool === 'melee_chainsaw') spr = S.melee_chainsaw;
+
+        const w = spr.width * SCALE;
+        const h = spr.height * SCALE;
+        const jx = (tool === 'melee_chainsaw' && mouse.down) ? ((Math.random() * 5 - 2) | 0) : 0;
+        const jy = (tool === 'melee_chainsaw' && mouse.down) ? ((Math.random() * 5 - 2) | 0) : 0;
+        const swing = tool === 'melee_chainsaw'
+          ? 0
+          : M.clamp((mouse.vy * 0.00055 * dir) - (mouse.down ? 0.25 : 0), -0.95, 0.95);
+
+        cctx.save();
+        cctx.translate(sx + jx, sy + jy);
+        cctx.scale(dir, 1);
+        cctx.rotate(swing);
+        // Grip/blade centered cleanly on cursor so swinging slices right where you swipe!
+        cctx.drawImage(spr, -w * 0.65, -h * 0.5, w, h);
         cctx.restore();
-        return;
-      }
-      if (tool === 'melee_hammer') {
-        const tilt = mouse.down ? M.clamp(mouse.vx * 0.0005, -0.55, 0.55) : 0;
-        blit(C.hammer, 0, 0, tilt);
-        cctx.restore();
-        return;
-      }
-      if (tool === 'melee_knife' || tool === 'melee_katana') {
-        const tilt = mouse.down ? M.clamp(mouse.vx * 0.0006, -0.65, 0.65) : 0;
-        blit(C.blade, 0, 0, tilt);
         cctx.restore();
         return;
       }
 
-      // 6. LIQUIDS -> flame, vacuum drain, or color-matched dripping pixel pipette!
+      // 6. LIQUIDS -> held pixel Flamethrower, Drain vacuum, or color-matched Pipette!
       if (tool === 'liq_flame') {
+        const spr = D.Sprites.props.liq_flame;
+        const dir = game.weaponFacing || 1;
         const jy = mouse.down ? ((Math.sin(now * 45) * 2) | 0) : 0;
-        blit(C.flame, 0, jy);
+        const w = spr.width * SCALE;
+        const h = spr.height * SCALE;
+        cctx.save();
+        cctx.translate(sx - dir * 8, sy + jy);
+        cctx.scale(dir, 1);
+        cctx.drawImage(spr, -w + 4, -h * 0.5, w, h);
+        cctx.restore();
         cctx.restore();
         return;
       }
@@ -466,7 +399,6 @@ window.Dinker = window.Dinker || {};
         blit(C.dropper);
         const info = D.TOOLS_BY_ID[tool];
         const col = info ? info.swatch : '#3fa7e8';
-        // Color-matched liquid inside glass tip + animated falling pixel droplet when pouring!
         cctx.fillStyle = col;
         cctx.fillRect(sx + 2, sy - 4, 4, 4);
         cctx.fillRect(sx + 6, sy - 8, 4, 4);
@@ -479,12 +411,16 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 7. EXPLOSIVES -> bomb with blinking retro spark
+      // 7. EXPLOSIVES -> HOLD THE ACTUAL PIXEL-ART GRENADE, C4, LANDMINE, OR NUKE ON YOUR MOUSE!
       if (tool.startsWith('exp_')) {
-        blit(C.explosive);
+        const expKind = tool.slice(4);
+        const spr = D.Sprites.props[expKind] || D.Sprites.props.grenade;
+        const w = spr.width * SCALE;
+        const h = spr.height * SCALE;
+        cctx.drawImage(spr, sx - w * 0.5, sy - h * 0.5, w, h);
         if (Math.sin(now * 16) > 0) {
-          cctx.fillStyle = '#fff2a6';
-          cctx.fillRect(sx + 4, sy - 16, 4, 4);
+          cctx.fillStyle = '#ff4f2e';
+          cctx.fillRect(sx - 2, sy - h * 0.5 - 4, 4, 4);
         }
         cctx.restore();
         return;
@@ -512,14 +448,13 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 10. GOD POWERS -> animated stepped pixel mystic orb/star tinted to active power!
+      // 10. GOD POWERS -> animated stepped pixel mystic orb tinted to active power
       if (tool.startsWith('god_')) {
         const info = D.TOOLS_BY_ID[tool];
         const col = info ? info.swatch : '#9c59ff';
         const spin = now * (mouse.down ? 9 : 2.6);
         const rad = mouse.down ? 14 : 10;
 
-        // 4 orbiting pixel diamonds around center
         for (let i = 0; i < 4; i++) {
           const a = spin + i * (Math.PI * 0.5);
           const ox = Math.round(Math.cos(a) * rad);
@@ -529,7 +464,6 @@ window.Dinker = window.Dinker || {};
           cctx.fillStyle = col;
           cctx.fillRect(sx + ox - 2, sy + oy - 2, 4, 4);
         }
-        // Bright center pixel core
         cctx.fillStyle = '#0a0d12';
         cctx.fillRect(sx - 4, sy - 4, 8, 8);
         cctx.fillStyle = mouse.down ? '#ffffff' : col;
@@ -538,16 +472,40 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 11. SPAWN NPCs & PROPS -> crisp placement reticle + rotation tick
-      blit(C.spawn);
-      if (game.placeAngle !== 0 && tool.startsWith('prop_')) {
-        const rx = Math.round(Math.cos(game.placeAngle) * 16);
-        const ry = Math.round(Math.sin(game.placeAngle) * 16);
-        cctx.fillStyle = '#0a0d12';
-        cctx.fillRect(sx + rx - 3, sy + ry - 3, 6, 6);
-        cctx.fillStyle = '#e5b249';
-        cctx.fillRect(sx + rx - 2, sy + ry - 2, 4, 4);
+      // 11. SPAWN PROPS -> translucent pixel preview of the actual prop held on cursor!
+      if (tool.startsWith('prop_')) {
+        const pk = tool.slice(5);
+        const spr = pk === 'turret' ? D.Sprites.props.turret_base : D.Sprites.props[pk];
+        if (spr) {
+          cctx.save();
+          cctx.globalAlpha = 0.82;
+          cctx.translate(sx, sy);
+          cctx.rotate(game.placeAngle);
+          const w = spr.width * SCALE;
+          const h = spr.height * SCALE;
+          cctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
+          cctx.restore();
+        }
+        cctx.restore();
+        return;
       }
+
+      // 12. SPAWN NPCs -> translucent pixel mini-head of that NPC archetype held on cursor!
+      if (tool.startsWith('npc_')) {
+        const nt = tool.slice(4);
+        const rSpr = D.Sprites.ragdolls[nt] || D.Sprites.ragdolls.subject;
+        cctx.save();
+        cctx.globalAlpha = 0.88;
+        cctx.drawImage(rSpr.head, sx - 12, sy - 12, 24, 24);
+        cctx.fillStyle = '#11141a';
+        cctx.fillRect(sx - 4, sy - 2, 2, 3);
+        cctx.fillRect(sx + 2, sy - 2, 2, 3);
+        cctx.restore();
+        cctx.restore();
+        return;
+      }
+
+      blit(C.arrow);
       cctx.restore();
     }
 
@@ -582,7 +540,8 @@ window.Dinker = window.Dinker || {};
     }
 
     _drawRagdoll(ctx, npc) {
-      const order = ['uArmL', 'fArmL', 'thighL', 'shinL', 'pelvis', 'torso', 'thighR', 'shinR', 'head', 'uArmR', 'fArmR'];
+      // Flat-to-camera clean layer order: legs -> pelvis -> torso -> arms -> head
+      const order = ['thighL', 'shinL', 'thighR', 'shinR', 'pelvis', 'torso', 'uArmL', 'fArmL', 'uArmR', 'fArmR', 'head'];
       const cfg = npc.cfg;
       const sprites = D.Sprites.ragdolls[npc.type] || D.Sprites.ragdolls.subject;
 
@@ -600,16 +559,13 @@ window.Dinker = window.Dinker || {};
 
         if (b.shape === 'circle') {
           const r = Math.round(b.r);
-          // Flip head sprite horizontally to match facing when neutral
-          ctx.save();
-          if (npc.facing < 0) ctx.scale(-1, 1);
+          // Flat-to-camera symmetrical pixel head
           ctx.drawImage(spr, -r, -r, r * 2, r * 2);
-          ctx.restore();
 
-          // Pixel trauma & status overlays (clipped to pixel head box)
+          // Pixel trauma & status overlays
           this._drawPixelStatus(ctx, limb, r - 2, r - 2, cfg);
 
-          // Crisp pixel face expression
+          // Symmetrical flat-to-camera centered pixel face
           this._drawPixelFace(ctx, npc, r);
 
           if (b.frozen) {
@@ -711,56 +667,55 @@ window.Dinker = window.Dinker || {};
 
     _drawPixelFace(ctx, npc, r) {
       const em = npc.ai.emotion;
-      const dir = npc.facing >= 0 ? 1 : -1;
+      // Subtle 1px gaze shift while keeping face cleanly centered flat-to-camera!
+      const gaze = npc.alive ? (npc.facing >= 0 ? 1 : -1) : 0;
 
       if (npc.cfg.isAndroid) {
-        ctx.fillStyle = '#111820';
-        ctx.fillRect(dir > 0 ? -2 : -r + 2, -4, r, 4);
+        ctx.fillStyle = '#10171f';
+        ctx.fillRect(-r + 4, -4, (r - 4) * 2, 4);
         ctx.fillStyle = !npc.alive ? '#2f3d47' : (npc.rage ? '#ff47d6' : (em === 'angry' ? '#ff5447' : '#59c9e8'));
-        ctx.fillRect(dir > 0 ? 0 : -r + 4, -4, r - 4, 2);
+        ctx.fillRect(-r + 6, -4, (r - 6) * 2, 2);
         return;
       }
 
-      const ex1 = dir > 0 ? 0 : -6;
-      const ex2 = dir > 0 ? 6 : 0;
-      const ey = -4;
+      const ex1 = -5 + gaze;
+      const ex2 = 3 + gaze;
+      const ey = -3;
       const eyeCol = npc.rage ? '#ff42d9' : '#11141a';
 
       if (em === 'dead') {
-        // Crisp pixel X X eyes
         ctx.fillStyle = eyeCol;
-        for (const ex of [ex1, ex2]) {
-          ctx.fillRect(ex - 2, ey - 2, 2, 2);
-          ctx.fillRect(ex + 2, ey - 2, 2, 2);
-          ctx.fillRect(ex, ey, 2, 2);
-          ctx.fillRect(ex - 2, ey + 2, 2, 2);
-          ctx.fillRect(ex + 2, ey + 2, 2, 2);
+        for (const ex of [-5, 3]) {
+          ctx.fillRect(ex - 1, ey - 1, 2, 2);
+          ctx.fillRect(ex + 3, ey - 1, 2, 2);
+          ctx.fillRect(ex + 1, ey + 1, 2, 2);
+          ctx.fillRect(ex - 1, ey + 3, 2, 2);
+          ctx.fillRect(ex + 3, ey + 3, 2, 2);
         }
       } else if (em === 'ko') {
         ctx.fillStyle = eyeCol;
-        ctx.fillRect(ex1 - 2, ey, 4, 2);
-        ctx.fillRect(ex2 - 2, ey, 4, 2);
+        ctx.fillRect(-6, ey + 1, 4, 2);
+        ctx.fillRect(2, ey + 1, 4, 2);
       } else if (em === 'pain') {
         ctx.fillStyle = eyeCol;
-        ctx.fillRect(ex1 - 2, ey, 4, 2);
-        ctx.fillRect(ex2 - 2, ey, 4, 2);
-        ctx.fillRect(dir > 0 ? 0 : -4, 4, 6, 2);
+        ctx.fillRect(-6, ey, 4, 2);
+        ctx.fillRect(2, ey, 4, 2);
+        ctx.fillRect(-3, 4, 6, 2);
       } else if (em === 'scared') {
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(ex1 - 2, ey - 2, 4, 4);
-        ctx.fillRect(ex2 - 2, ey - 2, 4, 4);
+        ctx.fillRect(ex1 - 1, ey - 1, 4, 4);
+        ctx.fillRect(ex2 - 1, ey - 1, 4, 4);
         ctx.fillStyle = '#11141a';
         ctx.fillRect(ex1, ey, 2, 2);
         ctx.fillRect(ex2, ey, 2, 2);
-        // Open screaming pixel mouth
-        ctx.fillRect(dir > 0 ? 2 : -4, 2, 4, 4);
+        ctx.fillRect(-2 + gaze, 3, 4, 4);
       } else {
         ctx.fillStyle = eyeCol;
-        ctx.fillRect(ex1, ey, 2, 4);
-        ctx.fillRect(ex2, ey, 2, 4);
+        ctx.fillRect(ex1, ey, 2, 3);
+        ctx.fillRect(ex2, ey, 2, 3);
         if (em === 'angry' || npc.rage) {
-          ctx.fillRect(ex1 - 2, ey - 2, 4, 2);
-          ctx.fillRect(ex2, ey - 2, 4, 2);
+          ctx.fillRect(ex1 - 1, ey - 2, 4, 2);
+          ctx.fillRect(ex2 - 1, ey - 2, 4, 2);
         }
       }
     }
