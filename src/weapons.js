@@ -106,19 +106,8 @@ window.Dinker = window.Dinker || {};
         }
       }
 
-      // Blow fluids outward dramatically
-      const fluids = this.game.fluids;
-      for (let i = 0; i < fluids.count; i++) {
-        const f = fluids.pool[i];
-        const dx = f.x - x;
-        const dy = f.y - y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < radius && dist > 1) {
-          const p = (1 - dist / radius) * force * 0.7;
-          f.vx += (dx / dist) * p;
-          f.vy += (dy / dist - 0.3) * p;
-        }
-      }
+      // Blast real crater & splashing tidal wave in cellular liquid pools!
+      this.game.fluids.blast(x, y, radius, fire || nuke);
     }
 
     // Direct gun firing (used by player weapons, armed NPCs, and auto-turrets)
@@ -321,16 +310,29 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // Spawn pooled liquid particles
-      const count = type === 'water' ? 4 : 3;
-      for (let i = 0; i < count; i++) {
-        this.game.fluids.spawn(
-          type,
-          wx + M.rand(-8, 8),
-          wy + M.rand(-8, 8),
-          this.game.mouse.vx * 0.35 + M.rand(-95, 95),
-          this.game.mouse.vy * 0.35 + M.rand(-40, 120)
-        );
+      // Pour real room-filling cellular liquid stream (Shift+Hold for massive flood hose!)
+      if (type === 'drain') {
+        const rad = this.game.mouse.shift ? 18 : 10;
+        this.game.fluids.pourStream('water', wx, wy, rad, true);
+        return;
+      }
+
+      const rad = this.game.mouse.shift ? 9 : 4;
+      this.game.fluids.pourStream(type, wx, wy, rad, false);
+      // Slight spray droplet particles around nozzle for tactile hose feel
+      if (Math.random() < 0.45) {
+        const col = type === 'acid' ? '#8cff66' : (type === 'napalm' ? '#ffb74d' : (type === 'cryo' ? '#c4f8ff' : (type === 'blood' ? '#c61b24' : (type === 'heal' ? '#4bf0a5' : (type === 'mutagen' ? '#e066ff' : '#7ad2ff')))));
+        this.game.particles.spawn({
+          type: 'fire',
+          x: wx + M.rand(-rad * 3, rad * 3),
+          y: wy + M.rand(-rad * 2, rad * 2),
+          vx: M.rand(-60, 60),
+          vy: M.rand(20, 120),
+          size: 2,
+          color: col,
+          life: 0.22,
+          gravity: 1.0
+        });
       }
     }
 
@@ -385,16 +387,9 @@ window.Dinker = window.Dinker || {};
             b.owner.damageLimb(b.limb, 120 * dt, { kind: 'explosion', x: b.x, y: b.y, nx, ny });
           }
         }
-        // Pull fluids too
-        for (let i = 0; i < this.game.fluids.count; i++) {
-          const f = this.game.fluids.pool[i];
-          const dx = wx - f.x;
-          const dy = wy - f.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < r && dist > 6) {
-            f.vx += (dx / dist) * 2800 * dt;
-            f.vy += (dy / dist) * 2800 * dt;
-          }
+        // Drain / churn nearby liquid into the singularity!
+        if (Math.random() < 0.35) {
+          this.game.fluids.pourStream('water', wx, wy, 5, true);
         }
       } else if (toolId === 'god_lightning') {
         if (this.cooldown <= 0) {

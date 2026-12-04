@@ -363,9 +363,10 @@ window.Dinker = window.Dinker || {};
         const err = M.angleDiff(j.motorTarget, curRel);
         const relVel = b.angVel - a.angVel;
         const torque = (err * j.motorStrength - relVel * j.motorDamping * Math.sqrt(j.motorStrength)) * dt;
-        const clamped = M.clamp(torque, -18, 18);
-        if (a.invInertia > 0) a.angVel -= clamped * a.invInertia / (a.invInertia + b.invInertia);
-        if (b.invInertia > 0) b.angVel += clamped * b.invInertia / (a.invInertia + b.invInertia);
+        const clamped = M.clamp(torque, -28, 28);
+        const sumII = a.invInertia + b.invInertia;
+        if (a.invInertia > 0) a.angVel -= clamped * (a.invInertia / sumII);
+        if (b.invInertia > 0) b.angVel += clamped * (b.invInertia / sumII);
       }
 
       // 3. Detect contacts (world walls + body-body)

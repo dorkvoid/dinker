@@ -107,6 +107,7 @@ window.Dinker = window.Dinker || {};
       // Vital state
       this.alive = true;
       this.blood = 100;
+      this.oxygen = 100;
       this.consciousness = 100;
       this.pain = 0;
       this.stunTimer = 0;
@@ -115,6 +116,8 @@ window.Dinker = window.Dinker || {};
       this.voiceCooldown = 0;
       this.headPopped = false;
       this.facing = Math.random() < 0.5 ? 1 : -1;
+      this.submerged = 0;
+      this.headSubmerged = false;
 
       // AI state populated & controlled by src/ai.js
       this.ai = {
@@ -217,34 +220,34 @@ window.Dinker = window.Dinker || {};
     _build(cx, cy) {
       const s = this.cfg.scale;
       // Vertical placement centered around torso at (cx, cy)
-      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 36 * s, r: 12.5 * s, mass: 1.3, hp: 90, zIndex: 4 });
-      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 10.5, hh: 16, mass: 3.4, hp: 160, zIndex: 3 });
-      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 16 * s, hw: 9.5, hh: 9, mass: 2.3, hp: 130, zIndex: 2 });
+      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 36 * s, r: 12.5 * s, mass: 1.3, hp: 240, zIndex: 4 });
+      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 10.5, hh: 16, mass: 3.4, hp: 380, zIndex: 3 });
+      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 16 * s, hw: 9.5, hh: 9, mass: 2.3, hp: 300, zIndex: 2 });
 
       // Back arm & leg (L) and front arm & leg (R)
-      const uArmL = this._makeLimb('uArmL', { x: cx - 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 70, zIndex: -2 });
-      const fArmL = this._makeLimb('fArmL', { x: cx - 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 65, zIndex: -1 });
-      const uArmR = this._makeLimb('uArmR', { x: cx + 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 70, zIndex: 5 });
-      const fArmR = this._makeLimb('fArmR', { x: cx + 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 65, zIndex: 6 });
+      const uArmL = this._makeLimb('uArmL', { x: cx - 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 185, zIndex: -2 });
+      const fArmL = this._makeLimb('fArmL', { x: cx - 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 175, zIndex: -1 });
+      const uArmR = this._makeLimb('uArmR', { x: cx + 4 * s, y: cy - 10 * s, hw: 4.5, hh: 12.5, mass: 0.85, hp: 185, zIndex: 5 });
+      const fArmR = this._makeLimb('fArmR', { x: cx + 4 * s, y: cy + 12 * s, hw: 4.0, hh: 12, mass: 0.7, hp: 175, zIndex: 6 });
 
-      const thighL = this._makeLimb('thighL', { x: cx - 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 90, zIndex: -1 });
-      const shinL = this._makeLimb('shinL', { x: cx - 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 80, zIndex: -1 });
-      const thighR = this._makeLimb('thighR', { x: cx + 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 90, zIndex: 1 });
-      const shinR = this._makeLimb('shinR', { x: cx + 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 80, zIndex: 1 });
+      const thighL = this._makeLimb('thighL', { x: cx - 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 230, zIndex: -1 });
+      const shinL = this._makeLimb('shinL', { x: cx - 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 215, zIndex: -1 });
+      const thighR = this._makeLimb('thighR', { x: cx + 4 * s, y: cy + 34 * s, hw: 5.5, hh: 15, mass: 1.4, hp: 230, zIndex: 1 });
+      const shinR = this._makeLimb('shinR', { x: cx + 4 * s, y: cy + 61 * s, hw: 4.8, hh: 15, mass: 1.2, hp: 215, zIndex: 1 });
 
-      // Connect articulated joints
-      this._link('neck', torso, head, 0, -16, 0, 12, -0.68, 0.68, 2200);
-      this._link('waist', torso, pelvis, 0, 15, 0, -8, -0.55, 0.55, 3100);
+      // Connect articulated joints with sturdy realistic break thresholds
+      this._link('neck', torso, head, 0, -16, 0, 12, -0.62, 0.62, 5200);
+      this._link('waist', torso, pelvis, 0, 15, 0, -8, -0.48, 0.48, 6800);
 
-      this._link('shoulderL', torso, uArmL, -3, -12, 0, -10.5, -2.5, 2.5, 1950);
-      this._link('elbowL', uArmL, fArmL, 0, 10.5, 0, -10, -2.35, 0.25, 1750);
-      this._link('shoulderR', torso, uArmR, 3, -12, 0, -10.5, -2.5, 2.5, 1950);
-      this._link('elbowR', uArmR, fArmR, 0, 10.5, 0, -10, -2.35, 0.25, 1750);
+      this._link('shoulderL', torso, uArmL, -3, -12, 0, -10.5, -2.5, 2.5, 4500);
+      this._link('elbowL', uArmL, fArmL, 0, 10.5, 0, -10, -2.35, 0.25, 4200);
+      this._link('shoulderR', torso, uArmR, 3, -12, 0, -10.5, -2.5, 2.5, 4500);
+      this._link('elbowR', uArmR, fArmR, 0, 10.5, 0, -10, -2.35, 0.25, 4200);
 
-      this._link('hipL', pelvis, thighL, -3, 7, 0, -13, -1.7, 1.5, 2400);
-      this._link('kneeL', thighL, shinL, 0, 13, 0, -13, -0.15, 2.25, 2100);
-      this._link('hipR', pelvis, thighR, 3, 7, 0, -13, -1.7, 1.5, 2400);
-      this._link('kneeR', thighR, shinR, 0, 13, 0, -13, -0.15, 2.25, 2100);
+      this._link('hipL', pelvis, thighL, -3, 7, 0, -13, -1.6, 1.4, 5400);
+      this._link('kneeL', thighL, shinL, 0, 13, 0, -13, -0.1, 2.15, 4900);
+      this._link('hipR', pelvis, thighR, 3, 7, 0, -13, -1.6, 1.4, 5400);
+      this._link('kneeR', thighR, shinR, 0, 13, 0, -13, -0.1, 2.15, 4900);
     }
 
     _onJointBroken(joint) {
@@ -401,10 +404,9 @@ window.Dinker = window.Dinker || {};
         this.game.particles.burstBlood(hitX, hitY, Math.min(14, (dmg * 0.22) | 0), nx, ny, 190, this.cfg.blood);
       }
 
-      // Bone fracture on heavy trauma
-      if (!limb.broken && dmg > 34 && (kind === 'blunt' || kind === 'explosion')) {
+      // Bone fracture on genuinely heavy trauma
+      if (!limb.broken && dmg > 78 && (kind === 'blunt' || kind === 'explosion')) {
         limb.broken = true;
-        // Widen joint limits to look horribly broken/limp
         for (const j of this.jointList) {
           if (j.partB === limb) {
             j.minAngle = -2.8;
@@ -412,16 +414,16 @@ window.Dinker = window.Dinker || {};
           }
         }
         if (this.game.audio) this.game.audio.playBoneCrack(this.cfg.isAndroid);
-        this.stunTimer = Math.max(this.stunTimer, 1.3);
+        this.stunTimer = Math.max(this.stunTimer, 1.1);
       }
 
       // Sever limb when HP depleted on sharp/explosion/heavy bullet
       if (limb.hp <= 0) {
-        if (limb.name === 'head' && (kind === 'explosion' || dmg > 55 || limb.hp < -55)) {
+        if (limb.name === 'head' && (kind === 'explosion' || dmg > 90 || limb.hp < -95)) {
           this.popHead(-nx, -ny);
           return;
         }
-        if (kind === 'sharp' || kind === 'explosion' || (kind === 'bullet' && dmg > 45)) {
+        if (kind === 'sharp' || kind === 'explosion' || (kind === 'bullet' && dmg > 65)) {
           for (const j of this.jointList) {
             if (!j.broken && j.partB === limb) {
               this.severJoint(j.name);
@@ -431,12 +433,12 @@ window.Dinker = window.Dinker || {};
         }
       }
 
-      // Head trauma causes concussion / KO / death
+      // Head trauma causes concussion / KO / death (resilient enough to survive glancing blows)
       if (limb.name === 'head') {
-        this.consciousness = Math.max(0, this.consciousness - dmg * 1.15);
-        if (dmg > 20) this.stunTimer = Math.max(this.stunTimer, 1.5);
-        if (limb.hp <= -15) this.kill();
-      } else if (limb.name === 'torso' && limb.hp <= -25) {
+        this.consciousness = Math.max(0, this.consciousness - dmg * 0.55);
+        if (dmg > 48) this.stunTimer = Math.max(this.stunTimer, 1.2);
+        if (limb.hp <= -45) this.kill();
+      } else if (limb.name === 'torso' && limb.hp <= -65) {
         this.kill();
       }
 
@@ -495,6 +497,7 @@ window.Dinker = window.Dinker || {};
       if (this.headPopped) return; // Can't heal a vaporized head!
       this.alive = true;
       this.blood = 100;
+      this.oxygen = 100;
       this.consciousness = 100;
       this.pain = 0;
       this.stunTimer = 0;
@@ -566,7 +569,32 @@ window.Dinker = window.Dinker || {};
 
       // Consciousness recovery if alive & has blood
       if (this.alive && this.blood > 35 && this.stunTimer <= 0 && this.consciousness < 100) {
-        this.consciousness = Math.min(100, this.consciousness + dt * 7);
+        this.consciousness = Math.min(100, this.consciousness + dt * 11);
+      }
+
+      // Drowning when head is submerged in deep liquid (Androids don't breathe!)
+      if (this.alive && !this.cfg.isAndroid) {
+        if (this.headSubmerged) {
+          this.oxygen = Math.max(0, this.oxygen - dt * 12);
+          if (Math.random() < dt * 4 && this.parts.head && !this.parts.head.crushed) {
+            this.game.particles.spawn({
+              type: 'smoke',
+              x: this.parts.head.body.x + M.rand(-4, 4),
+              y: this.parts.head.body.y - 8,
+              vx: M.rand(-12, 12),
+              vy: M.rand(-70, -35),
+              size: 4,
+              color: '#d4f3ff',
+              alpha: 0.75,
+              life: 0.65,
+              gravity: -0.25
+            });
+          }
+          if (this.oxygen <= 18) this.consciousness = Math.max(0, this.consciousness - dt * 24);
+          if (this.oxygen <= 0) this.kill(true);
+        } else if (this.oxygen < 100) {
+          this.oxygen = Math.min(100, this.oxygen + dt * 22);
+        }
       }
 
       // Heartbeat pulse for arterial bleeding
@@ -667,7 +695,7 @@ window.Dinker = window.Dinker || {};
 
       // Bleed-out & arterial pulsing
       if (totalBleed > 0 && this.blood > 0) {
-        this.blood = Math.max(0, this.blood - totalBleed * dt * 0.72);
+        this.blood = Math.max(0, this.blood - totalBleed * dt * 0.42);
         this.pulseTimer -= dt;
         if (this.pulseTimer <= 0) {
           this.pulseTimer = this.alive ? M.rand(0.24, 0.44) : M.rand(0.55, 1.0);
@@ -683,10 +711,14 @@ window.Dinker = window.Dinker || {};
                 spd,
                 this.cfg.blood
               );
+              // Arterial bleeding also adds real liquid blood to the room fluid grid!
+              if (this.game.fluids && this.game.fluids.addDrop && Math.random() < 0.65) {
+                this.game.fluids.addDrop(this.cfg.isAndroid ? 'cryo' : 'blood', p.body.x, p.body.y, 1);
+              }
             }
           }
         }
-        if (this.blood < 25) this.consciousness = Math.max(0, this.consciousness - dt * 18);
+        if (this.blood < 22) this.consciousness = Math.max(0, this.consciousness - dt * 15);
         if (this.blood <= 4) this.kill();
       }
     }

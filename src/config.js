@@ -126,13 +126,15 @@ window.Dinker = window.Dinker || {};
       label: 'FLUID',
       title: 'LIQUIDS & CHEM',
       items: [
-        { id: 'liq_acid', label: 'Acid', swatch: '#6cff3a', hint: 'Hold LMB to spray corrosive acid that melts flesh & wood' },
-        { id: 'liq_napalm', label: 'Napalm', swatch: '#f59d2a', hint: 'Hold LMB to coat surfaces & NPCs in flammable fuel' },
-        { id: 'liq_flame', label: 'Flamer', swatch: '#ff5d2e', hint: 'Hold LMB to unleash pressurized fire' },
-        { id: 'liq_cryo', label: 'Cryo N2', swatch: '#8beeff', hint: 'Hold LMB to freeze limbs brittle so impacts shatter them' },
-        { id: 'liq_water', label: 'Water', swatch: '#3fa7e8', hint: 'Hold LMB to douse fire, wash gore, and conduct shocks' },
-        { id: 'liq_heal', label: 'Heal Serum', swatch: '#4bf0a5', hint: 'Hold LMB to spray regenerative nanites & revive NPCs' },
-        { id: 'liq_mutagen', label: 'Rage Serum', swatch: '#c945f5', hint: 'Hold LMB to drive NPCs berserk with boosted strength' }
+        { id: 'liq_water', label: 'Water', swatch: '#3fa7e8', hint: 'Hold LMB to flood chamber · Shift+Hold for high-flow flood hose' },
+        { id: 'liq_acid', label: 'Acid', swatch: '#6cff3a', hint: 'Hold LMB to pour corrosive acid · Shift+Hold to flood fast' },
+        { id: 'liq_napalm', label: 'Napalm', swatch: '#f59d2a', hint: 'Floats on water & ignites in huge chain fires · Shift+Hold fast' },
+        { id: 'liq_flame', label: 'Flamer', swatch: '#ff5d2e', hint: 'Hold LMB to unleash pressurized fire & ignite napalm pools' },
+        { id: 'liq_cryo', label: 'Cryo N2', swatch: '#8beeff', hint: 'Freezes NPCs brittle & turns water pools into solid ice' },
+        { id: 'liq_blood', label: 'Blood', swatch: '#b5141d', hint: 'Hold LMB to flood with dense blood · Sinks under water' },
+        { id: 'liq_heal', label: 'Heal Serum', swatch: '#4bf0a5', hint: 'Submerging NPCs heals wounds & revives the dead' },
+        { id: 'liq_mutagen', label: 'Rage Serum', swatch: '#c945f5', hint: 'Submerging NPCs drives them into berserk rage' },
+        { id: 'liq_drain', label: 'Drain', swatch: '#7c899e', hint: 'Hold LMB to vacuum & drain liquid from the chamber' }
       ]
     },
     {

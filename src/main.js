@@ -238,22 +238,22 @@ window.Dinker = window.Dinker || {};
       if (a.owner && a.owner.isProp) a.owner.onImpact(b, cx, cy, nx, ny, speed);
       if (b && b.owner && b.owner.isProp) b.owner.onImpact(a, cx, cy, -nx, -ny, speed);
 
-      // High-velocity impact trauma on ragdolls!
+      // High-velocity impact trauma on ragdolls (tough & sturdy: normal falls & bumps never injure!)
       const applyRagdollImpact = (limbBody, otherBody, dirNx, dirNy) => {
         if (!limbBody.owner || !limbBody.owner.isRagdoll || !limbBody.limb) return;
-        if (speed < 250) return;
+        if (speed < 620) return;
         const npc = limbBody.owner;
         const limb = limbBody.limb;
         const otherMass = otherBody ? (otherBody.invMass === 0 ? 12 : otherBody.mass) : 10;
         const energy = speed * Math.min(2.2, 0.55 + otherMass * 0.12);
 
-        if (energy > 420) {
-          const dmg = (energy - 360) * 0.12;
+        if (energy > 920) {
+          const dmg = (energy - 840) * 0.15;
           npc.damageLimb(limb, dmg, { kind: 'blunt', x: cx, y: cy, nx: dirNx, ny: dirNy });
-          if (speed > 620 && limb.name === 'head' && otherMass >= 8) {
+          if (speed > 1180 && limb.name === 'head' && otherMass >= 8) {
             npc.popHead(dirNx, dirNy);
           }
-          if (speed > 440) this.addShake(Math.min(7, speed * 0.006));
+          if (speed > 700) this.addShake(Math.min(7, speed * 0.005));
         }
       };
 

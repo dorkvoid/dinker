@@ -285,20 +285,20 @@ window.Dinker = window.Dinker || {};
       // 4. Ropes, steel rods & shock wires (crisp stepped pixels)
       this._drawLinks(ctx);
 
-      // 5. Fluids (acid, napalm, water, cryo, heal, mutagen)
-      this.game.fluids.draw(ctx);
-
-      // 6. Pixel-art Props & Contraptions
+      // 5. Pixel-art Props & Contraptions
       for (let i = 0; i < this.game.props.length; i++) {
         const prop = this.game.props[i];
         if (!prop.dead) this._drawProp(ctx, prop);
       }
 
-      // 7. Pixel-art Articulated Ragdolls
+      // 6. Pixel-art Articulated Ragdolls
       for (let i = 0; i < this.game.ragdolls.length; i++) {
         const npc = this.game.ragdolls[i];
         if (!npc.dead) this._drawRagdoll(ctx, npc);
       }
+
+      // 7. Translucent Room-Filling Cellular Liquid (rendered over bodies so submersion looks real!)
+      this.game.fluids.draw(ctx);
 
       // 8. Pixel-art Particles & FX
       this.game.particles.draw(ctx);
@@ -703,10 +703,14 @@ window.Dinker = window.Dinker || {};
         }
       }
 
-      // Pixel ring for Telekinesis / Disintegrate
+      // Pixel ring for Telekinesis / Disintegrate / Liquid Hose Nozzle
       if (game.mouse.down && (game.activeTool === 'god_vortex' || game.activeTool === 'god_vaporize')) {
         const isV = game.activeTool === 'god_vortex';
         drawPixelRing(ctx, game.mouse.wx, game.mouse.wy, isV ? 112 : 46, 2, isV ? 'rgba(88, 214, 141, 0.55)' : 'rgba(255, 150, 66, 0.72)');
+      } else if (game.activeTool.startsWith('liq_') && game.activeTool !== 'liq_flame') {
+        const isDrain = game.activeTool === 'liq_drain';
+        const rad = (isDrain ? (game.mouse.shift ? 18 : 10) : (game.mouse.shift ? 9 : 4)) * game.fluids.cellSize;
+        drawPixelRing(ctx, game.mouse.wx, game.mouse.wy, rad, 2, isDrain ? 'rgba(220, 230, 245, 0.45)' : 'rgba(130, 220, 255, 0.4)');
       }
     }
 

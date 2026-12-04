@@ -118,13 +118,27 @@ window.Dinker = window.Dinker || {};
 
       // 2. State machine
       const canWalk = npc.canWalk();
-      if (isGrabbed || (!anyFootGrounded && Math.abs(torso.body.vy) > 220)) {
+      const groundY = this._findGroundY(npc);
+      const footY = Math.max(
+        npc.parts.shinL.severed ? pelvis.body.y + 12 : npc.parts.shinL.body.y + npc.parts.shinL.body.hh,
+        npc.parts.shinR.severed ? pelvis.body.y + 12 : npc.parts.shinR.body.y + npc.parts.shinR.body.hh
+      );
+      const airborneDist = groundY - footY;
+
+      if (isGrabbed || (airborneDist > 52 && Math.abs(torso.body.vy) > 260 && npc.submerged < 0.35)) {
         // Flailing in midair!
         ai.emotion = 'scared';
         this._applyFlailPose(npc, dt);
         if (isGrabbed && Math.hypot(torso.body.vx, torso.body.vy) > 650) {
           npc.vocalize('scream');
         }
+        return;
+      }
+
+      // Swimming behavior when submerged in deep liquid!
+      if (npc.submerged > 0.4 && gravityDown) {
+        ai.emotion = npc.headSubmerged ? 'scared' : 'alert';
+        this._applySwim(npc, dt);
         return;
       }
 
@@ -228,11 +242,46 @@ window.Dinker = window.Dinker || {};
 
       // 3. Apply active ragdoll standing balance & locomotion
       if (gravityDown) {
-        this._applyStandingAndWalk(npc, dt);
+        this._applyStandingAndWalk(npc, dt, groundY);
       } else {
         // Zero-G or inverted gravity: gentle float posture
         this._applyFlailPose(npc, dt);
       }
+    }
+
+    _findGroundY(npc) {
+      const pelvis = npc.parts.pelvis.body;
+      const floorY = this.game.physics.bounds.bottom;
+      const hits = this.game.physics.raycast(pelvis.x, pelvis.y + 6, 0, 1, 140);
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (h.isWall) return Math.min(floorY, h.y);
+        if (h.body && h.body.owner !== npc && !h.body.isSensor) {
+          return h.y;
+        }
+      }
+      return floorY;
+    }
+
+    _applySwim(npc, dt) {
+      const t = performance.now() * 0.015 + npc.id * 2;
+      const torso = npc.parts.torso.body;
+      const head = npc.parts.head.body;
+      // Kick & paddle upward toward surface!
+      torso.vy -= 1450 * dt;
+      if (!npc.parts.head.crushed && !npc.parts.head.severed) {
+        head.vy -= 1200 * dt;
+      }
+      const upright = M.angleDiff(0, torso.angle) * 70 - torso.angVel * 10;
+      torso.angVel += M.clamp(upright, -32, 32) * dt;
+      npc.joints.shoulderL.motorTarget = -1.7 + Math.sin(t) * 1.1;
+      npc.joints.shoulderL.motorStrength = 140;
+      npc.joints.shoulderR.motorTarget = 1.7 + Math.cos(t) * 1.1;
+      npc.joints.shoulderR.motorStrength = 140;
+      npc.joints.hipL.motorTarget = Math.sin(t * 1.4) * 0.65;
+      npc.joints.hipL.motorStrength = 140;
+      npc.joints.hipR.motorTarget = -Math.sin(t * 1.4) * 0.65;
+      npc.joints.hipR.motorStrength = 140;
     }
 
     _tryPickupWeapon(npc) {
@@ -294,96 +343,119 @@ window.Dinker = window.Dinker || {};
       }
     }
 
-    _applyStandingAndWalk(npc, dt) {
+    _applyStandingAndWalk(npc, dt, groundY) {
       const ai = npc.ai;
       const s = npc.cfg.scale;
       const torso = npc.parts.torso.body;
       const pelvis = npc.parts.pelvis.body;
       const head = npc.parts.head.body;
+      const thighL = npc.parts.thighL.body;
+      const thighR = npc.parts.thighR.body;
+      const shinL = npc.parts.shinL.body;
+      const shinR = npc.parts.shinR.body;
 
       const speedMult = (ai.state === 'panic' || npc.rage) ? 1.55 : (ai.state === 'fight' ? 1.25 : 0.85);
-      const woundedScale = (npc.parts.thighL.broken || npc.parts.thighR.broken || npc.pain > 45) ? 0.6 : 1.0;
+      const woundedScale = (npc.parts.thighL.broken || npc.parts.thighR.broken || npc.pain > 60) ? 0.65 : 1.0;
 
-      // Measure height above floor to apply true active-ragdoll gravity-compensated standing balance
-      const floorY = this.game.physics.bounds.bottom;
+      // Ground-relative equilibrium heights (feet rest firmly on groundY)
       const gy = this.game.physics.gravityY;
-      const desiredTorsoY = floorY - 82 * s;
-      const desiredPelvisY = floorY - 58 * s;
-      const desiredHeadY = floorY - 110 * s;
+      const desiredTorsoY = groundY - 83 * s;
+      const desiredPelvisY = groundY - 59 * s;
+      const desiredHeadY = groundY - 111 * s;
 
-      // Stand up smoothly if near ground (even recovering from knocked-down posture!)
-      // NOTE: Canvas +Y points DOWNWARD, so upward lift counteracting gravity (+gy) is NEGATIVE (-gy)!
-      if (torso.y > floorY - 135 * s) {
-        const uprightFactor = Math.abs(torso.angle) < 1.15 ? 1.0 : 0.72;
-        const k = woundedScale * uprightFactor;
-
-        const liftTorso = M.clamp(-gy * 1.42 + (desiredTorsoY - torso.y) * 58 - torso.vy * 9.5, -5400, 900) * k;
-        const liftPelvis = M.clamp(-gy * 1.18 + (desiredPelvisY - pelvis.y) * 48 - pelvis.vy * 8.5, -4200, 750) * k;
+      // Full gravity-compensated active-ragdoll standing suspension (works on floor & props, and recovers from falls!)
+      if (torso.y > groundY - 155 * s) {
+        const k = woundedScale;
+        const liftTorso = M.clamp(-gy * 1.38 + (desiredTorsoY - torso.y) * 95 - torso.vy * 14, -6800, 1400) * k;
+        const liftPelvis = M.clamp(-gy * 1.25 + (desiredPelvisY - pelvis.y) * 82 - pelvis.vy * 12, -5600, 1200) * k;
         torso.vy += liftTorso * dt;
         pelvis.vy += liftPelvis * dt;
 
         if (!npc.parts.head.severed && !npc.parts.head.crushed) {
-          const liftHead = M.clamp(-gy * 1.12 + (desiredHeadY - head.y) * 42 - head.vy * 7.5, -3400, 600) * k;
+          const liftHead = M.clamp(-gy * 1.15 + (desiredHeadY - head.y) * 70 - head.vy * 11, -4600, 900) * k;
           head.vy += liftHead * dt;
         }
       }
 
-      // Crisp upright PD stabilization on torso, pelvis, and head (also self-rights knocked-down NPCs)
-      const lean = ai.walkDir * 0.1 * speedMult;
-      const uprightTorque = (M.angleDiff(lean, torso.angle) * 115 - torso.angVel * 14) * woundedScale;
-      torso.angVel += M.clamp(uprightTorque, -48, 48) * dt;
+      // Strong upright PD stabilization on torso, pelvis, and head (smoothly stands right back up after falls!)
+      const lean = ai.walkDir * 0.08 * speedMult;
+      const uprightTorque = (M.angleDiff(lean, torso.angle) * 260 - torso.angVel * 22) * woundedScale;
+      torso.angVel += M.clamp(uprightTorque, -85, 85) * dt;
 
-      const pelvisTorque = (M.angleDiff(0, pelvis.angle) * 90 - pelvis.angVel * 12) * woundedScale;
-      pelvis.angVel += M.clamp(pelvisTorque, -40, 40) * dt;
+      const pelvisTorque = (M.angleDiff(0, pelvis.angle) * 220 - pelvis.angVel * 18) * woundedScale;
+      pelvis.angVel += M.clamp(pelvisTorque, -75, 75) * dt;
 
       if (!npc.parts.head.severed && !npc.parts.head.crushed) {
-        const headTorque = M.angleDiff(0, head.angle) * 65 - head.angVel * 9;
-        head.angVel += M.clamp(headTorque, -32, 32) * dt;
+        const headTorque = M.angleDiff(0, head.angle) * 160 - head.angVel * 14;
+        head.angVel += M.clamp(headTorque, -60, 60) * dt;
       }
 
-      // Active joint targets
-      const str = 96 * woundedScale;
+      // Active joint motors (strong enough to carry weight without buckling!)
+      const str = 340 * woundedScale;
       npc.joints.waist.motorTarget = 0;
-      npc.joints.waist.motorStrength = str;
+      npc.joints.waist.motorStrength = str * 1.1;
       npc.joints.neck.motorTarget = 0;
-      npc.joints.neck.motorStrength = str * 0.75;
+      npc.joints.neck.motorStrength = str * 0.85;
+
+      // World-space leg posture alignment helper so legs NEVER buckle or collapse while standing!
+      const alignLeg = (limb, targetAng, strength) => {
+        if (limb.severed || limb.crushed || limb.broken) return;
+        const b = limb.body;
+        const t = M.angleDiff(targetAng, b.angle) * strength - b.angVel * 15;
+        b.angVel += M.clamp(t, -70, 70) * dt;
+      };
 
       if (ai.walkDir !== 0) {
-        ai.walkPhase += dt * 9.2 * speedMult * woundedScale;
-        const swing = Math.sin(ai.walkPhase) * 0.58;
-        const kneeBendL = Math.max(0, Math.sin(ai.walkPhase + 0.9)) * 0.78;
-        const kneeBendR = Math.max(0, Math.sin(ai.walkPhase + Math.PI + 0.9)) * 0.78;
+        ai.walkPhase += dt * 9.5 * speedMult * woundedScale;
+        const swing = Math.sin(ai.walkPhase) * 0.52;
+        const kneeBendL = Math.max(0, Math.sin(ai.walkPhase + 0.9)) * 0.72;
+        const kneeBendR = Math.max(0, Math.sin(ai.walkPhase + Math.PI + 0.9)) * 0.72;
 
         npc.joints.hipL.motorTarget = swing;
         npc.joints.hipL.motorStrength = str;
         npc.joints.kneeL.motorTarget = kneeBendL;
-        npc.joints.kneeL.motorStrength = str * 0.9;
+        npc.joints.kneeL.motorStrength = str;
 
         npc.joints.hipR.motorTarget = -swing;
         npc.joints.hipR.motorStrength = str;
         npc.joints.kneeR.motorTarget = kneeBendR;
-        npc.joints.kneeR.motorStrength = str * 0.9;
+        npc.joints.kneeR.motorStrength = str;
+
+        alignLeg(npc.parts.thighL, swing, 145 * woundedScale);
+        alignLeg(npc.parts.shinL, swing + kneeBendL * 0.65, 130 * woundedScale);
+        alignLeg(npc.parts.thighR, -swing, 145 * woundedScale);
+        alignLeg(npc.parts.shinR, -swing + kneeBendR * 0.65, 130 * woundedScale);
 
         // Horizontal walking propulsion
-        const targetVx = ai.walkDir * 170 * speedMult * woundedScale;
-        const push = M.clamp((targetVx - torso.vx) * 6.0, -820, 820);
+        const targetVx = ai.walkDir * 175 * speedMult * woundedScale;
+        const push = M.clamp((targetVx - torso.vx) * 7.5, -960, 960);
         torso.vx += push * dt;
-        pelvis.vx += push * 0.75 * dt;
+        pelvis.vx += push * 0.8 * dt;
       } else {
-        // Planted upright idle stance
-        npc.joints.hipL.motorTarget = -0.08;
-        npc.joints.hipL.motorStrength = str * 0.95;
-        npc.joints.kneeL.motorTarget = 0.04;
-        npc.joints.kneeL.motorStrength = str * 0.95;
+        // Planted, sturdy upright stance
+        npc.joints.hipL.motorTarget = -0.07;
+        npc.joints.hipL.motorStrength = str * 1.15;
+        npc.joints.kneeL.motorTarget = 0.03;
+        npc.joints.kneeL.motorStrength = str * 1.15;
 
-        npc.joints.hipR.motorTarget = 0.08;
-        npc.joints.hipR.motorStrength = str * 0.95;
-        npc.joints.kneeR.motorTarget = 0.04;
-        npc.joints.kneeR.motorStrength = str * 0.95;
+        npc.joints.hipR.motorTarget = 0.07;
+        npc.joints.hipR.motorStrength = str * 1.15;
+        npc.joints.kneeR.motorTarget = 0.03;
+        npc.joints.kneeR.motorStrength = str * 1.15;
 
-        // Gentle horizontal damping to stay planted cleanly
-        torso.vx *= Math.max(0, 1 - 4.5 * dt);
-        pelvis.vx *= Math.max(0, 1 - 4.5 * dt);
+        alignLeg(npc.parts.thighL, -0.07, 190 * woundedScale);
+        alignLeg(npc.parts.shinL, 0.0, 190 * woundedScale);
+        alignLeg(npc.parts.thighR, 0.07, 190 * woundedScale);
+        alignLeg(npc.parts.shinR, 0.0, 190 * woundedScale);
+
+        // Keep center of mass gently centered over feet
+        if (!npc.parts.shinL.severed && !npc.parts.shinR.severed) {
+          const midFootX = (shinL.x + shinR.x) * 0.5;
+          const balanceX = M.clamp((midFootX - pelvis.x) * 18, -320, 320);
+          torso.vx += balanceX * dt;
+        }
+        torso.vx *= Math.max(0, 1 - 5.5 * dt);
+        pelvis.vx *= Math.max(0, 1 - 5.5 * dt);
       }
 
       // Expressive arm poses!
