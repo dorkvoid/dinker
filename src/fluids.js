@@ -42,8 +42,10 @@ window.Dinker = window.Dinker || {};
 
   // Densities (heavier sinks under lighter: Blood > Acid > Mutagen > Water = Heal > Cryo > Napalm)
   const DENSITY = new Uint8Array([0, 20, 22, 12, 18, 20, 21, 24, 99]);
-  // Horizontal dispersion reach per step (higher = levels faster like thin water)
-  const DISP = new Uint8Array([0, 8, 6, 3, 7, 7, 5, 4, 0]);
+  // Horizontal leveling reach (compact & cohesive — driven by hydrostatic pressure, never teleporting!)
+  const DISP = new Uint8Array([0, 4, 3, 2, 4, 4, 3, 2, 0]);
+  // Surface tension: minimum stacked depth before thin edge film spreads over dry ground
+  const TENSION_SPREAD_CHANCE = new Float32Array([0, 0.28, 0.22, 0.08, 0.25, 0.25, 0.18, 0.12, 0]);
 
   // Pack RGBA into little-endian Uint32 (0xAABBGGRR)
   function packABGR(r, g, b, a) {
@@ -582,7 +584,109 @@ window.Dinker = window.Dinker || {};
 
       this._rebuildSolidMask();
       this._stepCellular();
+      this._levelSurfaces();
       this._renderBuffer();
+    }
+
+    // Fast connected-basin hydrostatic leveling pass:
+    // Scans past shelves along each elevated row to find genuine lower empty cells in belowRow,
+    // pouring excess mound/dome cells smoothly into lower basins until the waterline is mirror-flat!
+    _levelSurfaces() {
+      const mat = this.mat;
+      const dir = this.dir;
+      const burn = this.burn;
+      const solid = this.solid;
+      const gy = this.game.physics.gravityY;
+      if (Math.abs(gy) <= 80) return;
+
+      const gravDir = gy > 0 ? 1 : -1;
+      const yStart = gravDir > 0 ? MIN_Y : MAX_Y;
+      const yEnd = gravDir > 0 ? MAX_Y : MIN_Y;
+      const yStep = gravDir;
+
+      for (let y = yStart; y !== yEnd; y += yStep) {
+        const row = y * GW;
+        const belowRow = (y + gravDir) * GW;
+        const aboveY = y - gravDir;
+        const aboveRow = (aboveY >= MIN_Y && aboveY <= MAX_Y) ? aboveY * GW : -1;
+
+        let x = MIN_X;
+        while (x <= MAX_X) {
+          const m = mat[row + x];
+          if (m === 0 || m === MAT.ICE) { x++; continue; }
+
+          // Contiguous horizontal span [x0 .. x1] of liquid m on row y
+          const x0 = x;
+          while (x <= MAX_X && mat[row + x] === m) x++;
+          const x1 = x - 1;
+
+          // Scan LEFT along row y across any full shelf until hitting a lower empty cell (or solid/other liquid)
+          let dropLeftX = -1;
+          for (let tx = x0 - 1; tx >= MIN_X; tx--) {
+            if (solid[row + tx] || mat[row + tx] !== 0) break;
+            if (!solid[belowRow + tx] && mat[belowRow + tx] === 0) {
+              dropLeftX = tx;
+              break;
+            }
+          }
+
+          // Scan RIGHT along row y across any full shelf until hitting a lower empty cell (or solid/other liquid)
+          let dropRightX = -1;
+          for (let tx = x1 + 1; tx <= MAX_X; tx++) {
+            if (solid[row + tx] || mat[row + tx] !== 0) break;
+            if (!solid[belowRow + tx] && mat[belowRow + tx] === 0) {
+              dropRightX = tx;
+              break;
+            }
+          }
+
+          if (dropLeftX < 0 && dropRightX < 0) continue;
+
+          // Pour exposed top cells from this elevated span smoothly into the lower shelf edge(s)!
+          // Water/Acid/Cryo/Heal level briskly; Napalm/Blood level with realistic thicker viscosity.
+          const rate = (m === MAT.NAPALM || m === MAT.BLOOD) ? 2 : 5;
+          let lx = x0;
+          let rx = x1;
+
+          for (let k = 0; k < rate && lx <= rx; k++) {
+            if (dropLeftX >= MIN_X && lx <= rx) {
+              const destX = dropLeftX - k;
+              if (destX >= MIN_X && !solid[row + destX] && mat[row + destX] === 0 && !solid[belowRow + destX] && mat[belowRow + destX] === 0) {
+                // Pull from exposed left/right end so the remaining span stays 100% solid & unbroken
+                let srcX = lx;
+                while (srcX <= rx && aboveRow >= 0 && mat[aboveRow + srcX] !== 0) srcX++;
+                if (srcX <= rx) {
+                  const sIdx = row + srcX;
+                  const dIdx = belowRow + destX;
+                  mat[dIdx] = m;
+                  dir[dIdx] = -1;
+                  burn[dIdx] = burn[sIdx];
+                  mat[sIdx] = 0;
+                  burn[sIdx] = 0;
+                  if (srcX === lx) lx++;
+                }
+              }
+            }
+            if (dropRightX >= MIN_X && lx <= rx) {
+              const destX = dropRightX + k;
+              if (destX <= MAX_X && !solid[row + destX] && mat[row + destX] === 0 && !solid[belowRow + destX] && mat[belowRow + destX] === 0) {
+                let srcX = rx;
+                while (srcX >= lx && aboveRow >= 0 && mat[aboveRow + srcX] !== 0) srcX--;
+                if (srcX >= lx) {
+                  const sIdx = row + srcX;
+                  const dIdx = belowRow + destX;
+                  mat[dIdx] = m;
+                  dir[dIdx] = 1;
+                  burn[dIdx] = burn[sIdx];
+                  mat[sIdx] = 0;
+                  burn[sIdx] = 0;
+                  if (srcX === rx) rx--;
+                }
+              }
+            }
+          }
+        }
+      }
     }
 
     _stepCellular() {
@@ -697,19 +801,15 @@ window.Dinker = window.Dinker || {};
           const ny = y + gravDir;
           const myDens = DENSITY[m];
 
-          // 1. Try falling straight down (up to 3 cells fast in open air, or density-swap through lighter liquid!)
+          // 1. Gravity fall straight down (smooth 2-cell air fall or density-swap through lighter liquid)
           if (ny >= MIN_Y && ny <= MAX_Y) {
             const below1 = ny * GW + x;
             const bm1 = mat[below1];
             if (!solid[below1] && bm1 === 0) {
-              // Fast gravity acceleration through open air (up to 3 cells/tick = 720 px/s!)
               let destY = ny;
-              for (let fstep = 1; fstep <= 2; fstep++) {
-                const testY = destY + gravDir;
-                if (testY < MIN_Y || testY > MAX_Y) break;
-                const tidx = testY * GW + x;
-                if (mat[tidx] === 0 && !solid[tidx]) destY = testY;
-                else break;
+              const ny2 = ny + gravDir;
+              if (ny2 >= MIN_Y && ny2 <= MAX_Y && mat[ny2 * GW + x] === 0 && !solid[ny2 * GW + x]) {
+                destY = ny2;
               }
               const dest = destY * GW + x;
               mat[dest] = m;
@@ -719,7 +819,7 @@ window.Dinker = window.Dinker || {};
               mat[idx] = 0;
               burn[idx] = 0;
               continue;
-            } else if (!solid[below1] && bm1 !== MAT.ICE && DENSITY[bm1] < myDens && Math.random() < 0.65) {
+            } else if (!solid[below1] && bm1 !== MAT.ICE && DENSITY[bm1] < myDens && Math.random() < 0.6) {
               mat[below1] = m;
               const tmpDir = dir[below1];
               const tmpBurn = burn[below1];
@@ -734,8 +834,8 @@ window.Dinker = window.Dinker || {};
               continue;
             }
 
-            // 2. Try falling diagonally down-left / down-right
-            const d1 = dir[idx] || (Math.random() < 0.5 ? 1 : -1);
+            // 2. Smooth diagonal cascade down-left / down-right (flattens mounds naturally!)
+            const d1 = dir[idx] || (scanLeftToRight ? 1 : -1);
             const d2 = -d1;
             let movedDiag = false;
             for (let k = 0; k < 2; k++) {
@@ -744,7 +844,7 @@ window.Dinker = window.Dinker || {};
               if (nx < MIN_X || nx > MAX_X) continue;
               const diag = ny * GW + nx;
               const dm = mat[diag];
-              if (!solid[diag] && (dm === 0 || (dm !== MAT.ICE && DENSITY[dm] < myDens && Math.random() < 0.5))) {
+              if (!solid[diag] && (dm === 0 || (dm !== MAT.ICE && DENSITY[dm] < myDens && Math.random() < 0.45))) {
                 mat[diag] = m;
                 const tmpDir = dir[diag];
                 const tmpBurn = burn[diag];
@@ -763,72 +863,133 @@ window.Dinker = window.Dinker || {};
             if (movedDiag) continue;
           }
 
-          // 3. Fast momentum-preserving horizontal dispersion so pools level completely flat & flood rooms!
-          let flowDir = dir[idx];
-          if (flowDir === 0) {
-            flowDir = Math.random() < 0.5 ? -1 : 1;
-            dir[idx] = flowDir;
-          }
-          const reach = DISP[m];
-          let bestIdx = -1;
+          // 3. Realistic Hydrostatic + Surface-Tension Leveling!
+          // - Dry floor edges advance 1 cohesive cell at a time ONLY when pushed by pressure (zero skittering dots!)
+          // - Pool surfaces scan 24 cells for genuine lower drop-offs to level mirror-flat fast (zero domes!)
+          // - Isolated 1px surface bumps coalesce via surface tension (zero repeating 1px teeth!)
+          const aboveY = y - gravDir;
+          const hasAbove = (aboveY >= MIN_Y && aboveY <= MAX_Y) && mat[aboveY * GW + x] !== 0;
+          const leftM = x > MIN_X ? mat[idx - 1] : MAT.ICE;
+          const rightM = x < MAX_X ? mat[idx + 1] : MAT.ICE;
+          const leftOpen = x > MIN_X && leftM === 0 && !solid[idx - 1];
+          const rightOpen = x < MAX_X && rightM === 0 && !solid[idx + 1];
 
-          // Scan in current momentum direction first
-          for (let step = 1; step <= reach; step++) {
-            const nx = x + flowDir * step;
-            if (nx < MIN_X || nx > MAX_X) {
-              dir[idx] = -flowDir;
-              break;
-            }
-            const nidx = row + nx;
-            if (solid[nidx] || mat[nidx] === MAT.ICE) {
-              dir[idx] = -flowDir;
-              break;
-            }
-            if (mat[nidx] === 0) {
-              bestIdx = nidx;
-              // Prefer stopping right over a drop-off so liquid cascades cleanly over crates!
-              if (ny >= MIN_Y && ny <= MAX_Y && mat[ny * GW + nx] === 0 && !solid[ny * GW + nx]) {
-                break;
+          // Surrounded horizontally => calm & at rest
+          if (!leftOpen && !rightOpen) continue;
+
+          const belowIdx = (ny >= MIN_Y && ny <= MAX_Y) ? ny * GW + x : -1;
+          const restingOnLiquid = belowIdx >= 0 && mat[belowIdx] !== 0 && mat[belowIdx] !== MAT.ICE;
+          const leftAbove = (aboveY >= MIN_Y && aboveY <= MAX_Y && x > MIN_X) ? mat[aboveY * GW + x - 1] !== 0 : false;
+          const rightAbove = (aboveY >= MIN_Y && aboveY <= MAX_Y && x < MAX_X) ? mat[aboveY * GW + x + 1] !== 0 : false;
+          const hasPressure = hasAbove || leftAbove || rightAbove;
+
+          // Case A: Resting on dry solid floor (depth 1 edge)
+          if (!restingOnLiquid) {
+            if (!hasPressure) {
+              // Surface tension: lone dots stay still; dry film only advances if pushed by a deeper puddle behind it
+              const pushL = (leftM === m) && (aboveY >= MIN_Y && aboveY <= MAX_Y && x - 2 >= MIN_X && mat[aboveY * GW + x - 2] !== 0);
+              const pushR = (rightM === m) && (aboveY >= MIN_Y && aboveY <= MAX_Y && x + 2 <= MAX_X && mat[aboveY * GW + x + 2] !== 0);
+              if (!pushL && !pushR) {
+                // Coalesce 1-cell gap if a neighbor sits 2 cells away so thin puddles stay unbroken
+                if (leftOpen && x - 2 >= MIN_X && mat[idx - 2] === m && rightM === 0) {
+                  mat[idx - 1] = m; dir[idx - 1] = -1; burn[idx - 1] = burn[idx]; stepTag[idx - 1] = tag;
+                  mat[idx] = 0; burn[idx] = 0;
+                } else if (rightOpen && x + 2 <= MAX_X && mat[idx + 2] === m && leftM === 0) {
+                  mat[idx + 1] = m; dir[idx + 1] = 1; burn[idx + 1] = burn[idx]; stepTag[idx + 1] = tag;
+                  mat[idx] = 0; burn[idx] = 0;
+                }
+                continue;
               }
-            } else if (mat[nidx] !== m && DENSITY[mat[nidx]] < myDens) {
-              bestIdx = nidx;
-              break;
-            } else {
-              // Blocked by same/heavier liquid; try opposite side
-              if (step === 1) dir[idx] = -flowDir;
-              break;
+              if (Math.random() > TENSION_SPREAD_CHANCE[m]) continue;
             }
+
+            // Advance strictly 1 cohesive cell outward away from hydrostatic pressure!
+            let fDir = 0;
+            if (leftAbove && !rightAbove && rightOpen) fDir = 1;
+            else if (rightAbove && !leftAbove && leftOpen) fDir = -1;
+            else if (leftM === m && rightOpen) fDir = 1;
+            else if (rightM === m && leftOpen) fDir = -1;
+            else if (leftOpen && !rightOpen) fDir = -1;
+            else if (rightOpen && !leftOpen) fDir = 1;
+            else fDir = scanLeftToRight ? 1 : -1;
+
+            const nidx = idx + fDir;
+            if (nidx >= row + MIN_X && nidx <= row + MAX_X && mat[nidx] === 0 && !solid[nidx]) {
+              mat[nidx] = m;
+              dir[nidx] = fDir;
+              burn[nidx] = burn[idx];
+              stepTag[nidx] = tag;
+              mat[idx] = 0;
+              burn[idx] = 0;
+            }
+            continue;
           }
 
-          // If blocked in primary direction, check immediate opposite side
-          if (bestIdx < 0) {
-            const opp = -flowDir;
-            for (let step = 1; step <= reach; step++) {
-              const nx = x + opp * step;
-              if (nx < MIN_X || nx > MAX_X) break;
+          // Case B: Resting on top of existing liquid (pool surface / upper layer)
+          // Scan up to 24 cells left & right along row y for a genuine lower drop-off (empty cell with empty space below)
+          const scanMax = 24;
+          let dropL = 99, dropR = 99;
+          let openL = 0, openR = 0;
+          let nearSameL = 99, nearSameR = 99;
+
+          if (leftOpen) {
+            for (let s = 1; s <= scanMax; s++) {
+              const nx = x - s;
+              if (nx < MIN_X) break;
               const nidx = row + nx;
-              if (solid[nidx] || mat[nidx] === MAT.ICE) break;
-              if (mat[nidx] === 0) {
-                bestIdx = nidx;
-                flowDir = opp;
-                if (ny >= MIN_Y && ny <= MAX_Y && mat[ny * GW + nx] === 0 && !solid[ny * GW + nx]) break;
-              } else {
+              if (solid[nidx]) break;
+              if (mat[nidx] !== 0) {
+                if (mat[nidx] === m) nearSameL = s;
+                break;
+              }
+              openL = s;
+              if (ny >= MIN_Y && ny <= MAX_Y && mat[ny * GW + nx] === 0 && !solid[ny * GW + nx]) {
+                dropL = s;
                 break;
               }
             }
           }
 
-          if (bestIdx >= 0) {
-            const tm = mat[bestIdx];
-            const tb = burn[bestIdx];
-            mat[bestIdx] = m;
-            dir[bestIdx] = flowDir;
-            burn[bestIdx] = burn[idx];
-            stepTag[bestIdx] = tag;
+          if (rightOpen) {
+            for (let s = 1; s <= scanMax; s++) {
+              const nx = x + s;
+              if (nx > MAX_X) break;
+              const nidx = row + nx;
+              if (solid[nidx]) break;
+              if (mat[nidx] !== 0) {
+                if (mat[nidx] === m) nearSameR = s;
+                break;
+              }
+              openR = s;
+              if (ny >= MIN_Y && ny <= MAX_Y && mat[ny * GW + nx] === 0 && !solid[ny * GW + nx]) {
+                dropR = s;
+                break;
+              }
+            }
+          }
 
-            mat[idx] = tm;
-            burn[idx] = tb;
-            stepTag[idx] = tag;
+          let moveStep = 0;
+          if (dropL < 99 || dropR < 99) {
+            // Smooth 1-cell glide toward closer lower basin (fast bulk leveling handled cohesively by _levelSurfaces!)
+            const goLeft = dropL < dropR || (dropL === dropR && !scanLeftToRight);
+            moveStep = goLeft ? -1 : 1;
+          } else if (hasPressure) {
+            if (leftAbove && rightOpen) moveStep = 1;
+            else if (rightAbove && leftOpen) moveStep = -1;
+          } else if (leftOpen && rightOpen) {
+            // Surface tension cohesion: pull isolated 1px bump smoothly into its nearest liquid neighbor (eliminates teeth!)
+            if (nearSameL < 99 && nearSameL <= nearSameR) moveStep = -1;
+            else if (nearSameR < 99) moveStep = 1;
+          }
+
+          if (moveStep !== 0) {
+            const targetIdx = idx + moveStep;
+            mat[targetIdx] = m;
+            dir[targetIdx] = moveStep > 0 ? 1 : -1;
+            burn[targetIdx] = burn[idx];
+            stepTag[targetIdx] = tag;
+            mat[idx] = 0;
+            burn[idx] = 0;
           }
         }
       }
@@ -870,13 +1031,17 @@ window.Dinker = window.Dinker || {};
 
           const above = mat[aboveRow + x];
           if (above === 0) {
-            // Crisp glossy surface meniscus line with subtle ripple shimmer!
-            const ripple = ((x + (f >> 2)) & 7) === 0;
-            px[idx] = ripple ? COLORS_SURFACE[m] : (m === MAT.WATER ? packABGR(102, 198, 248, 220) : COLORS_SURFACE[m]);
+            // Crisp smooth surface meniscus on connected liquid bodies (zero solitary bright speckles!)
+            const hasBodyBelow = y < MAX_Y && mat[idx + GW] === m;
+            const hasHoriz = (x > MIN_X && mat[idx - 1] === m) || (x < MAX_X && mat[idx + 1] === m);
+            if (hasBodyBelow && hasHoriz) {
+              const wave = ((x + (f >> 4)) & 15) < 3;
+              px[idx] = wave ? COLORS_SURFACE[m] : (m === MAT.WATER ? packABGR(76, 178, 236, 190) : COLORS_SURFACE[m]);
+            } else {
+              px[idx] = COLORS_MID[m];
+            }
           } else if (mat[deepRow + x] === m) {
-            // Subtle deeper color underwater + gentle caustic speckle
-            const caustic = (((x * 7 + y * 13 + (f >> 3)) & 31) === 0);
-            px[idx] = caustic ? COLORS_MID[m] : COLORS_DEEP[m];
+            px[idx] = COLORS_DEEP[m];
           } else {
             px[idx] = COLORS_MID[m];
           }
