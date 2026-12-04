@@ -656,13 +656,371 @@ window.Dinker = window.Dinker || {};
     return map;
   }
 
+  // Bake crisp 16x16 retro pixel-art cursors for every sandbox action & UI state
+  function buildCursorSprites() {
+    const cur = {};
+
+    // Helper: create a cursor sprite + hotspot (in art pixels, rendered at 2x = 32x32 screen px)
+    const makeCur = (rows, pal, hx, hy) => {
+      const h = rows.length;
+      const w = rows[0].length;
+      const { c, ctx } = makePixelCanvas(w, h);
+      drawMatrix(ctx, rows, pal);
+      return { canvas: c, w, h, hx, hy };
+    };
+
+    // 1. Classic retro pixel arrow (over HUD panels)
+    cur.arrow = makeCur([
+      'OO..............',
+      'OWO.............',
+      'OWWO............',
+      'OWWWO...........',
+      'OWWWWO..........',
+      'OWWWWWO.........',
+      'OWWWWWWO........',
+      'OWWWWWWWO.......',
+      'OWWWWWWWWO......',
+      'OWWWWWWOOOO.....',
+      'OWWWOWWO........',
+      'OWWO.OWWO.......',
+      'OWO..OWWO.......',
+      'OO....OWWO......',
+      '......OWWO......',
+      '.......OO.......'
+    ], { O: '#0a0d12', W: '#edf2fa' }, 1, 1);
+
+    // 2. Retro pixel pointing finger (over clickable buttons)
+    cur.point = makeCur([
+      '....OO..........',
+      '...OWWO.........',
+      '...OWWO.........',
+      '...OWWO.........',
+      '...OWWO.........',
+      '...OWWOOOOO.....',
+      '.OOOWWOWWWO.....',
+      'OWWOWWOWWWOO....',
+      'OWWWWWWWWWWO....',
+      '.OWWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '...OWWWWWWWWO...',
+      '...OWWWWWWWO....',
+      '....OOOOOOO.....',
+      '................'
+    ], { O: '#0a0d12', W: '#edf2fa' }, 4, 1);
+
+    // 3. Open pixel hand (GRAB tool idle / ready)
+    cur.hand_open = makeCur([
+      '......OO........',
+      '....OOWWOO......',
+      '...OWWOWWO.OO...',
+      '..OOWWOWWOWWO...',
+      '..OWWOWWOWWO....',
+      '..OWWWWWWWWO....',
+      '.OOWWWWWWWWWO...',
+      'OWWOWWWWWWWWO...',
+      'OWWWWWWWWWWWO...',
+      '.OWWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '...OWWWWWWWO....',
+      '...OWWWWWWWO....',
+      '....OOOOOOO.....',
+      '................'
+    ], { O: '#0a0d12', W: '#dce3ee' }, 7, 7);
+
+    // 4. Highlighted ready open hand (hovering over grabbable NPC/prop)
+    cur.hand_hover = makeCur([
+      '......OO........',
+      '....OOWWOO......',
+      '...OWWOWWO.OO...',
+      '..OOWWOWWOWWO...',
+      '..OWWOWWOWWO....',
+      '..OWWWWWWWWO....',
+      '.OOWWWWWWWWWO...',
+      'OWWOWWWWWWWWO...',
+      'OWWWWWWWWWWWO...',
+      '.OWWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '..OWWWWWWWWWO...',
+      '...OWWWWWWWO....',
+      '...OWWWWWWWO....',
+      '....OOOOOOO.....',
+      '................'
+    ], { O: '#0a0d12', W: '#fff2cc' }, 7, 7);
+
+    // 5. Clenched pixel fist (actively grabbing!)
+    cur.hand_grab = makeCur([
+      '................',
+      '................',
+      '....OOOOOOOO....',
+      '..OOWWOWWOWWOO..',
+      '.OWWOWWOWWOWWO..',
+      '.OWWWWWWWWWWWWO.',
+      '.OWWWWWWWWWWWWO.',
+      '.OOWWWWWWWWWWWO.',
+      '..OWWWWWWWWWWWO.',
+      '..OWWWWWWWWWWWO.',
+      '...OWWWWWWWWWO..',
+      '...OWWWWWWWWWO..',
+      '....OWWWWWWWO...',
+      '....OOOOOOOO....',
+      '................',
+      '................'
+    ], { O: '#0a0d12', W: '#ffb79e' }, 7, 7);
+
+    // 6. Four-way retro camera pan arrows
+    cur.pan = makeCur([
+      '.......OO.......',
+      '......OWWO......',
+      '.....OWWWWO.....',
+      '....OOWWWWOO....',
+      '......OWWO......',
+      '..OO..OWWO..OO..',
+      '.OWWO.OWWO.OWWO.',
+      'OWWWWWWWWWWWWWWO',
+      'OWWWWWWWWWWWWWWO',
+      '.OWWO.OWWO.OWWO.',
+      '..OO..OWWO..OO..',
+      '......OWWO......',
+      '....OOWWWWOO....',
+      '.....OWWWWO.....',
+      '......OWWO......',
+      '.......OO.......'
+    ], { O: '#0a0d12', W: '#dce3ee' }, 7, 7);
+
+    // 7. Pixel knife / blade slash cursor
+    cur.blade = makeCur([
+      'OO..............',
+      'OWO.............',
+      'OHWO............',
+      '.OHWO...........',
+      '..OHWO..........',
+      '...OHWO.........',
+      '....OHWO........',
+      '.....OHWO.......',
+      '......OHWOO.....',
+      '.......OGGGO....',
+      '........OGGO....',
+      '.........OBBO...',
+      '..........OBBO..',
+      '...........OBBO.',
+      '............OO..',
+      '................'
+    ], { O: '#0a0d12', W: '#ffffff', H: '#b8c6d9', G: '#e5b249', B: '#6e4d34' }, 1, 1);
+
+    // 8. Pixel sledgehammer cursor
+    cur.hammer = makeCur([
+      '....OOOOOO......',
+      '...OHHHHHHO.....',
+      '..OHMMMMMMHO....',
+      '..OMMMMMMMMO....',
+      '...OODDDDOO.....',
+      '......OBBO......',
+      '.......OBBO.....',
+      '........OBBO....',
+      '.........OBBO...',
+      '..........OBBO..',
+      '...........OBBO.',
+      '............OBO.',
+      '.............O..',
+      '................',
+      '................',
+      '................'
+    ], { O: '#0a0d12', H: '#9ba9bd', M: '#5f6c7d', D: '#38414f', B: '#a36e40' }, 5, 3);
+
+    // 9. Pixel chainsaw teeth cursor
+    cur.chainsaw = makeCur([
+      '.O.O.O..........',
+      'OWWWWWOO........',
+      '.OSSSSSWOO......',
+      '..OSSSSSWOO.....',
+      '...OSSSSSRRO....',
+      '....OSSSSRRRO...',
+      '.....OOTTRRRRO..',
+      '.......OTRRRRRO.',
+      '........ORRRRRO.',
+      '.........OORROO.',
+      '...........OO...',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................'
+    ], { O: '#0a0d12', W: '#edf2fa', S: '#9aa8ba', R: '#e05a47', T: '#38414f' }, 2, 2);
+
+    // 10. Pixel spawn reticle
+    cur.spawn = makeCur([
+      'OOOO........OOOO',
+      'OWWO........OWWO',
+      'OWO..........OWO',
+      'OO............OO',
+      '.......OO.......',
+      '.......OWO......',
+      '.......OWO......',
+      '....OOOWWWOOO...',
+      '....OWWWWWWWWO..',
+      '....OOOWWWOOO...',
+      '.......OWO......',
+      '.......OWO......',
+      'OO............OO',
+      'OWO..........OWO',
+      'OWWO........OWWO',
+      'OOOO........OOOO'
+    ], { O: '#0a0d12', W: '#7be3ff' }, 7, 7);
+
+    // 11. Pixel link / tether wrench
+    cur.link = makeCur([
+      '.....OOOOOO.....',
+      '....OWWWWWWO....',
+      '...OWO....OWO...',
+      '...OWO....OWO...',
+      '....O..OO..O....',
+      '......OWWO......',
+      '......OWWO......',
+      '......OWWO......',
+      '......OWWO......',
+      '......OWWO......',
+      '....O..OO..O....',
+      '...OWO....OWO...',
+      '...OWO....OWO...',
+      '....OWWWWWWO....',
+      '.....OOOOOO.....',
+      '................'
+    ], { O: '#0a0d12', W: '#e5c17c' }, 7, 7);
+
+    // 12. Pixel activate bolt
+    cur.activate = makeCur([
+      '.......OOOO.....',
+      '......OGGGO.....',
+      '.....OGGGO......',
+      '....OGGGO.......',
+      '...OGGGGOOO.....',
+      '..OGGGGGGGGO....',
+      '..OOOOOGGGO.....',
+      '......OGGO......',
+      '.....OGGO.......',
+      '....OGGO........',
+      '...OGGO.........',
+      '..OGGO..........',
+      '..OGO...........',
+      '..OO............',
+      '................',
+      '................'
+    ], { O: '#0a0d12', G: '#58d68d' }, 7, 6);
+
+    // 13. Pixel delete X cursor
+    cur.erase = makeCur([
+      '................',
+      '.OOO........OOO.',
+      '.ORRO......ORRO.',
+      '..ORRO....ORRO..',
+      '...ORRO..ORRO...',
+      '....ORROORRO....',
+      '.....ORRRRO.....',
+      '......ORRO......',
+      '.....ORRRRO.....',
+      '....ORROORRO....',
+      '...ORRO..ORRO...',
+      '..ORRO....ORRO..',
+      '.ORRO......ORRO.',
+      '.OOO........OOO.',
+      '................',
+      '................'
+    ], { O: '#0a0d12', R: '#ff5247' }, 7, 7);
+
+    // 14. Pixel bomb / explosive placement reticle
+    cur.explosive = makeCur([
+      '..........OO....',
+      '.........OYYO...',
+      '........O.OO....',
+      '......OOOO......',
+      '....OODDDDOO....',
+      '...ODHDDDDDDO...',
+      '..ODHHDDDDDDDO..',
+      '..ODHDDDDDDDDO..',
+      '..ODDDDDDDDDDO..',
+      '..ODDDDDDDDDDO..',
+      '...ODDDDDDDDO...',
+      '....OODDDDOO....',
+      '......OOOO......',
+      '................',
+      '................',
+      '................'
+    ], { O: '#0a0d12', D: '#3a424e', H: '#8c99ab', Y: '#ff6e42' }, 7, 8);
+
+    // 15. Pixel liquid pipette/dropper (colorized dynamically at draw time!)
+    cur.dropper = makeCur([
+      '................',
+      '..........OOOO..',
+      '.........OGGGGO.',
+      '........OGGGGGGO',
+      '.......OOGGGGGO.',
+      '......OWWOGGGO..',
+      '.....OWWWO.OO...',
+      '....OWWWWO......',
+      '...OWWWWO.......',
+      '..OWWWWO........',
+      '.OWWWWO.........',
+      '.OWWWO..........',
+      'OWWWO...........',
+      'OWOO............',
+      'OO..............',
+      '................'
+    ], { O: '#0a0d12', W: '#dce3ee', G: '#4a5566' }, 1, 13);
+
+    // 16. Pixel flame nozzle
+    cur.flame = makeCur([
+      '.......OO.......',
+      '......OYYO......',
+      '.....OYYYYO.....',
+      '....OYWWYYYO....',
+      '...OYWWWWYYYO...',
+      '..OORWWWWYROO...',
+      '..ORRWWWWYRRO...',
+      '..ORRWWWWYRRO...',
+      '..ORRRWWWRRRO...',
+      '...ORRRRRRRO....',
+      '....OORRRROO....',
+      '......OOOO......',
+      '................',
+      '................',
+      '................',
+      '................'
+    ], { O: '#0a0d12', W: '#fff4bd', Y: '#ffb732', R: '#ff4f2e' }, 7, 7);
+
+    // 17. Pixel vacuum drain cursor
+    cur.drain = makeCur([
+      '....OOOOOOOO....',
+      '..OOWWWWWWWWOO..',
+      '.OWO........OWO.',
+      '.OWO..OOOO..OWO.',
+      'OWO..OWWWWO..OWO',
+      'OWO.OWO..OWO.OWO',
+      'OWO.OWO..OWO.OWO',
+      'OWO..OWWWWO..OWO',
+      '.OWO..OOOO..OWO.',
+      '.OWO........OWO.',
+      '..OOWWWWWWWWOO..',
+      '....OOOOOOOO....',
+      '................',
+      '................',
+      '................',
+      '................'
+    ], { O: '#0a0d12', W: '#8fa1b8' }, 7, 5);
+
+    return cur;
+  }
+
   D.Sprites = {
     props: null,
     ragdolls: null,
+    cursors: null,
     init() {
       if (this.props) return;
       this.props = buildPropSprites();
       this.ragdolls = buildRagdollSprites();
+      this.cursors = buildCursorSprites();
     }
   };
 })(window.Dinker);

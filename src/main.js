@@ -29,6 +29,8 @@ window.Dinker = window.Dinker || {};
       this.shake = 0;
       this.screenFlash = 0;
       this.placeAngle = 0;
+      this.cursorRecoil = 0;
+      this.hoverBody = null;
 
       // Camera centered nicely on the testing floor
       this.camera = {
@@ -40,7 +42,7 @@ window.Dinker = window.Dinker || {};
 
       // Input state
       this.mouse = {
-        sx: 0, sy: 0,
+        sx: window.innerWidth * 0.5, sy: window.innerHeight * 0.5,
         wx: CFG.WORLD_W * 0.5, wy: CFG.WORLD_H * 0.5,
         prevWx: CFG.WORLD_W * 0.5, prevWy: CFG.WORLD_H * 0.5,
         vx: 0, vy: 0,
@@ -50,7 +52,10 @@ window.Dinker = window.Dinker || {};
         panStartSx: 0, panStartSy: 0,
         panCamX: 0, panCamY: 0,
         rightDragMoved: false,
-        shift: false
+        shift: false,
+        inside: true,
+        overUI: false,
+        overClickable: false
       };
 
       this.keys = Object.create(null);
@@ -274,11 +279,31 @@ window.Dinker = window.Dinker || {};
     _bindEvents() {
       window.addEventListener('resize', () => this.renderer.resize());
 
+      // Global pointer tracking for zero-lag custom retro cursor over BOTH canvas and HUD
+      window.addEventListener('pointermove', (e) => {
+        this.mouse.inside = true;
+        this.mouse.sx = e.clientX;
+        this.mouse.sy = e.clientY;
+        this.mouse.shift = e.shiftKey;
+        this.mouse.overUI = e.target !== this.canvas;
+        this.mouse.overClickable = !!(e.target && e.target.closest && e.target.closest('button, a'));
+      });
+
+      document.documentElement.addEventListener('pointerleave', () => {
+        this.mouse.inside = false;
+      });
+      window.addEventListener('blur', () => {
+        this.mouse.inside = false;
+      });
+
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
       this.canvas.addEventListener('pointerdown', (e) => {
         this.audio.unlock();
         this.canvas.setPointerCapture(e.pointerId);
+        this.mouse.inside = true;
+        this.mouse.overUI = false;
+        this.mouse.button = e.button;
         this.mouse.sx = e.clientX;
         this.mouse.sy = e.clientY;
         this.mouse.shift = e.shiftKey;
@@ -709,9 +734,13 @@ window.Dinker = window.Dinker || {};
         this._fpsTimer = 0;
       }
 
-      // Decay screen shake, flash & hitstop
+      // Decay screen shake, flash, cursor recoil & hitstop
       if (this.shake > 0) this.shake = Math.max(0, this.shake - realDt * 42);
       if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - realDt * 2.6);
+      if (this.cursorRecoil > 0) this.cursorRecoil = Math.max(0, this.cursorRecoil - realDt * 45);
+      this.hoverBody = (!this.mouse.overUI && this.activeTool === 'grab' && !this.grab)
+        ? this.physics.queryPoint(this.mouse.wx, this.mouse.wy, 10)
+        : null;
       this.audio.update(realDt);
       this.weapons.update(realDt);
 

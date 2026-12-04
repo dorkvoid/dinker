@@ -43,6 +43,8 @@ window.Dinker = window.Dinker || {};
       this.game = game;
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
+      this.cursorCanvas = document.getElementById('cursor-canvas');
+      this.cursorCtx = this.cursorCanvas ? this.cursorCanvas.getContext('2d') : null;
       this.dpr = 1;
       this.viewW = 1280;
       this.viewH = 720;
@@ -73,6 +75,10 @@ window.Dinker = window.Dinker || {};
       this.viewH = window.innerHeight;
       this.canvas.width = (this.viewW * this.dpr) | 0;
       this.canvas.height = (this.viewH * this.dpr) | 0;
+      if (this.cursorCanvas) {
+        this.cursorCanvas.width = (this.viewW * this.dpr) | 0;
+        this.cursorCanvas.height = (this.viewH * this.dpr) | 0;
+      }
     }
 
     _buildFacilityBackdrop() {
@@ -312,6 +318,237 @@ window.Dinker = window.Dinker || {};
       this._drawScreenEffects(ctx);
 
       ctx.restore();
+
+      // 11. Top-layer custom reactive retro pixel cursor
+      this._drawCustomCursor();
+    }
+
+    _drawCustomCursor() {
+      const cctx = this.cursorCtx;
+      if (!cctx) return;
+
+      cctx.setTransform(1, 0, 0, 1, 0, 0);
+      cctx.clearRect(0, 0, this.cursorCanvas.width, this.cursorCanvas.height);
+
+      const game = this.game;
+      const mouse = game.mouse;
+      if (!mouse.inside) return;
+
+      const C = D.Sprites.cursors;
+      if (!C) return;
+
+      const sx = Math.round(mouse.sx);
+      const sy = Math.round(mouse.sy);
+      const now = performance.now() * 0.001;
+      const SCALE = 2; // 16x16 pixel sprite -> crisp 32x32 retro cursor
+
+      cctx.save();
+      cctx.scale(this.dpr, this.dpr);
+      cctx.imageSmoothingEnabled = false;
+
+      const blit = (spr, ox = 0, oy = 0, rot = 0) => {
+        cctx.save();
+        cctx.translate(sx + ox, sy + oy);
+        if (rot !== 0) cctx.rotate(rot);
+        cctx.drawImage(
+          spr.canvas,
+          -spr.hx * SCALE,
+          -spr.hy * SCALE,
+          spr.w * SCALE,
+          spr.h * SCALE
+        );
+        cctx.restore();
+      };
+
+      // 1. Over HUD / Context Menu -> retro arrow or pointing hand
+      if (mouse.overUI && !mouse.panning && !game.grab) {
+        blit(mouse.overClickable ? C.point : C.arrow);
+        cctx.restore();
+        return;
+      }
+
+      // 2. Actively panning camera -> 4-way retro pan arrows
+      if (mouse.panning && (mouse.rightDragMoved || mouse.button === 1)) {
+        blit(C.pan);
+        cctx.restore();
+        return;
+      }
+
+      const tool = game.activeTool;
+
+      // 3. GRAB tool -> open hand / ready hover hand / clenched fist
+      if (tool === 'grab') {
+        if (game.grab && game.grab.body) {
+          blit(C.hand_grab);
+        } else if (game.hoverBody) {
+          blit(C.hand_hover);
+        } else {
+          blit(C.hand_open);
+        }
+        cctx.restore();
+        return;
+      }
+
+      // 4. FIREARMS -> dynamic recoiling retro pixel tactical crosshair!
+      if (tool.startsWith('gun_')) {
+        const isRail = tool === 'gun_railgun';
+        const isShotgun = tool === 'gun_shotgun';
+        const col = isRail ? '#7be3ff' : (mouse.down ? '#ff8b66' : '#ffe294');
+        const gap = Math.round((isShotgun ? 8 : 5) + (game.cursorRecoil || 0));
+        const arm = isRail ? 10 : 8;
+
+        // Crisp 1px dark outline + 2px pixel bars
+        const bar = (x, y, w, h) => {
+          cctx.fillStyle = '#0a0d12';
+          cctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+          cctx.fillStyle = col;
+          cctx.fillRect(x, y, w, h);
+        };
+        bar(sx - gap - arm, sy - 1, arm, 2);
+        bar(sx + gap, sy - 1, arm, 2);
+        bar(sx - 1, sy - gap - arm, 2, arm);
+        bar(sx - 1, sy + gap, 2, arm);
+        // Center 2px pixel dot
+        cctx.fillStyle = '#0a0d12';
+        cctx.fillRect(sx - 2, sy - 2, 4, 4);
+        cctx.fillStyle = '#ffffff';
+        cctx.fillRect(sx - 1, sy - 1, 2, 2);
+
+        // Extra shotgun spread corners
+        if (isShotgun) {
+          const d = gap + 5;
+          for (const [cx, cy] of [[-d, -d], [d - 2, -d], [-d, d - 2], [d - 2, d - 2]]) {
+            cctx.fillStyle = '#0a0d12';
+            cctx.fillRect(sx + cx - 1, sy + cy - 1, 4, 4);
+            cctx.fillStyle = col;
+            cctx.fillRect(sx + cx, sy + cy, 2, 2);
+          }
+        }
+        cctx.restore();
+        return;
+      }
+
+      // 5. BLADES & MELEE -> knife/katana, sledgehammer, or vibrating chainsaw
+      if (tool === 'melee_chainsaw') {
+        const jx = mouse.down ? ((Math.random() * 5 - 2) | 0) : 0;
+        const jy = mouse.down ? ((Math.random() * 5 - 2) | 0) : 0;
+        blit(C.chainsaw, jx, jy);
+        cctx.restore();
+        return;
+      }
+      if (tool === 'melee_hammer') {
+        const tilt = mouse.down ? M.clamp(mouse.vx * 0.0005, -0.55, 0.55) : 0;
+        blit(C.hammer, 0, 0, tilt);
+        cctx.restore();
+        return;
+      }
+      if (tool === 'melee_knife' || tool === 'melee_katana') {
+        const tilt = mouse.down ? M.clamp(mouse.vx * 0.0006, -0.65, 0.65) : 0;
+        blit(C.blade, 0, 0, tilt);
+        cctx.restore();
+        return;
+      }
+
+      // 6. LIQUIDS -> flame, vacuum drain, or color-matched dripping pixel pipette!
+      if (tool === 'liq_flame') {
+        const jy = mouse.down ? ((Math.sin(now * 45) * 2) | 0) : 0;
+        blit(C.flame, 0, jy);
+        cctx.restore();
+        return;
+      }
+      if (tool === 'liq_drain') {
+        const pulse = mouse.down ? ((Math.sin(now * 28) * 1.5) | 0) : 0;
+        blit(C.drain, 0, pulse);
+        cctx.restore();
+        return;
+      }
+      if (tool.startsWith('liq_')) {
+        blit(C.dropper);
+        const info = D.TOOLS_BY_ID[tool];
+        const col = info ? info.swatch : '#3fa7e8';
+        // Color-matched liquid inside glass tip + animated falling pixel droplet when pouring!
+        cctx.fillStyle = col;
+        cctx.fillRect(sx + 2, sy - 4, 4, 4);
+        cctx.fillRect(sx + 6, sy - 8, 4, 4);
+        const dropY = mouse.down ? (((now * 42) % 10) | 0) : 2;
+        cctx.fillStyle = '#0a0d12';
+        cctx.fillRect(sx - 2, sy + dropY + 1, 6, 6);
+        cctx.fillStyle = col;
+        cctx.fillRect(sx - 1, sy + dropY + 2, 4, 4);
+        cctx.restore();
+        return;
+      }
+
+      // 7. EXPLOSIVES -> bomb with blinking retro spark
+      if (tool.startsWith('exp_')) {
+        blit(C.explosive);
+        if (Math.sin(now * 16) > 0) {
+          cctx.fillStyle = '#fff2a6';
+          cctx.fillRect(sx + 4, sy - 16, 4, 4);
+        }
+        cctx.restore();
+        return;
+      }
+
+      // 8. LINKS (Rope / Rod / Shock Wire)
+      if (tool === 'rope' || tool === 'rod' || tool === 'wire') {
+        blit(C.link);
+        const col = tool === 'wire' ? '#59c9e8' : (tool === 'rod' ? '#a5b5c9' : '#e5c17c');
+        cctx.fillStyle = col;
+        cctx.fillRect(sx - 2, sy - 2, 4, 4);
+        cctx.restore();
+        return;
+      }
+
+      // 9. ACTIVATE / DELETE
+      if (tool === 'activate') {
+        blit(C.activate);
+        cctx.restore();
+        return;
+      }
+      if (tool === 'erase') {
+        blit(C.erase);
+        cctx.restore();
+        return;
+      }
+
+      // 10. GOD POWERS -> animated stepped pixel mystic orb/star tinted to active power!
+      if (tool.startsWith('god_')) {
+        const info = D.TOOLS_BY_ID[tool];
+        const col = info ? info.swatch : '#9c59ff';
+        const spin = now * (mouse.down ? 9 : 2.6);
+        const rad = mouse.down ? 14 : 10;
+
+        // 4 orbiting pixel diamonds around center
+        for (let i = 0; i < 4; i++) {
+          const a = spin + i * (Math.PI * 0.5);
+          const ox = Math.round(Math.cos(a) * rad);
+          const oy = Math.round(Math.sin(a) * rad);
+          cctx.fillStyle = '#0a0d12';
+          cctx.fillRect(sx + ox - 3, sy + oy - 3, 6, 6);
+          cctx.fillStyle = col;
+          cctx.fillRect(sx + ox - 2, sy + oy - 2, 4, 4);
+        }
+        // Bright center pixel core
+        cctx.fillStyle = '#0a0d12';
+        cctx.fillRect(sx - 4, sy - 4, 8, 8);
+        cctx.fillStyle = mouse.down ? '#ffffff' : col;
+        cctx.fillRect(sx - 2, sy - 2, 4, 4);
+        cctx.restore();
+        return;
+      }
+
+      // 11. SPAWN NPCs & PROPS -> crisp placement reticle + rotation tick
+      blit(C.spawn);
+      if (game.placeAngle !== 0 && tool.startsWith('prop_')) {
+        const rx = Math.round(Math.cos(game.placeAngle) * 16);
+        const ry = Math.round(Math.sin(game.placeAngle) * 16);
+        cctx.fillStyle = '#0a0d12';
+        cctx.fillRect(sx + rx - 3, sy + ry - 3, 6, 6);
+        cctx.fillStyle = '#e5b249';
+        cctx.fillRect(sx + rx - 2, sy + ry - 2, 4, 4);
+      }
+      cctx.restore();
     }
 
     _drawLinks(ctx) {

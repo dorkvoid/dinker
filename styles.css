@@ -42,13 +42,28 @@ html, body {
   line-height: 1.2;
   -webkit-font-smoothing: none;
   font-smooth: never;
+  cursor: none !important;
+}
+
+button, a, canvas, #hud, #hud *, #context-menu, #context-menu * {
+  cursor: none !important;
 }
 
 #game-canvas {
   display: block;
   width: 100vw;
   height: 100vh;
-  cursor: crosshair;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#cursor-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  pointer-events: none;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }

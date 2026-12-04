@@ -123,6 +123,7 @@ window.Dinker = window.Dinker || {};
 
       if (shooter === null) {
         this.game.addShake(type === 'railgun' ? 9 : (type === 'shotgun' ? 7 : (type === 'minigun' ? 2.5 : 3)));
+        this.game.cursorRecoil = Math.min(18, (this.game.cursorRecoil || 0) + (type === 'shotgun' ? 12 : (type === 'railgun' ? 14 : (type === 'minigun' ? 4 : 7))));
       }
 
       for (let p = 0; p < spec.pellets; p++) {
