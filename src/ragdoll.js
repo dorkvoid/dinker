@@ -10,7 +10,7 @@ window.Dinker = window.Dinker || {};
   const ARCHETYPES = {
     subject: {
       name: 'Subject',
-      scale: 1.0,
+      scale: 1.22,
       massScale: 1.0,
       skin: '#cfd5dc',
       skinShade: '#a4adb8',
@@ -27,7 +27,7 @@ window.Dinker = window.Dinker || {};
     },
     civilian: {
       name: 'Civilian',
-      scale: 0.96,
+      scale: 1.18,
       massScale: 0.92,
       skin: '#e0c4ae',
       skinShade: '#bd9d84',
@@ -44,7 +44,7 @@ window.Dinker = window.Dinker || {};
     },
     guard: {
       name: 'Guard',
-      scale: 1.04,
+      scale: 1.26,
       massScale: 1.15,
       skin: '#d9bfa9',
       skinShade: '#b0947d',
@@ -61,7 +61,7 @@ window.Dinker = window.Dinker || {};
     },
     heavy: {
       name: 'Heavy',
-      scale: 1.2,
+      scale: 1.44,
       massScale: 1.8,
       skin: '#c4a695',
       skinShade: '#9c7d6c',
@@ -78,7 +78,7 @@ window.Dinker = window.Dinker || {};
     },
     android: {
       name: 'Android',
-      scale: 1.03,
+      scale: 1.25,
       massScale: 1.35,
       skin: '#7e91a3',
       skinShade: '#536475',

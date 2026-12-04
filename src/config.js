@@ -176,7 +176,8 @@ window.Dinker = window.Dinker || {};
       id: 'facility',
       name: 'Facility',
       camX: 1200,
-      camY: 740,
+      camY: 825,
+      zoom: 1.45,
       theme: {
         bg: '#14181f', tileA: '#171c24', tileB: '#151a22', seam: '#10141a',
         column: '#10141a', colHi: '#1c222d',
@@ -190,7 +191,8 @@ window.Dinker = window.Dinker || {};
       id: 'pit',
       name: 'The Pit',
       camX: 1200,
-      camY: 740,
+      camY: 805,
+      zoom: 1.35,
       theme: {
         bg: '#13161b', tileA: '#161a21', tileB: '#14181e', seam: '#0f1217',
         column: '#0e1116', colHi: '#1c212b',
@@ -209,7 +211,8 @@ window.Dinker = window.Dinker || {};
       id: 'tower',
       name: 'Tower',
       camX: 1200,
-      camY: 560,
+      camY: 600,
+      zoom: 1.15,
       theme: {
         bg: '#161418', tileA: '#1a171d', tileB: '#17151a', seam: '#110f14',
         column: '#100e13', colHi: '#241f29',
@@ -227,8 +230,9 @@ window.Dinker = window.Dinker || {};
     stairs: {
       id: 'stairs',
       name: 'Stairwell',
-      camX: 1200,
-      camY: 660,
+      camX: 1120,
+      camY: 710,
+      zoom: 1.3,
       theme: {
         bg: '#15171a', tileA: '#191b1f', tileB: '#16181c', seam: '#101215',
         column: '#101215', colHi: '#21252b',
@@ -253,7 +257,8 @@ window.Dinker = window.Dinker || {};
       id: 'tank',
       name: 'Bio Tank',
       camX: 1200,
-      camY: 710,
+      camY: 790,
+      zoom: 1.35,
       theme: {
         bg: '#10181f', tileA: '#131d26', tileB: '#111a22', seam: '#0c1319',
         column: '#0b1218', colHi: '#1b2b38',
@@ -273,7 +278,8 @@ window.Dinker = window.Dinker || {};
       id: 'bunker',
       name: 'Bunker',
       camX: 1200,
-      camY: 740,
+      camY: 785,
+      zoom: 1.4,
       theme: {
         bg: '#151412', tileA: '#191815', tileB: '#171613', seam: '#100f0d',
         column: '#0f0e0c', colHi: '#24221e',

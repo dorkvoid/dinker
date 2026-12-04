@@ -276,12 +276,12 @@ window.Dinker = window.Dinker || {};
 
       this.camera.x = loc.camX;
       this.camera.y = loc.camY;
-      this.camera.zoom = 1.0;
-      this.camera.targetZoom = 1.0;
+      this.camera.zoom = loc.zoom || 1.45;
+      this.camera.targetZoom = loc.zoom || 1.45;
 
       // Only spawn a calm starter Subject on initial page load so switching locations always gives a clean empty room!
       if (initialBoot) {
-        this.spawnRagdoll('subject', loc.camX, this.physics.bounds.bottom - 76);
+        this.spawnRagdoll('subject', loc.camX, this.physics.bounds.bottom - 95);
       }
 
       this.ui.syncStatus();
@@ -437,7 +437,7 @@ window.Dinker = window.Dinker || {};
       this.canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-        this.camera.targetZoom = M.clamp(this.camera.targetZoom * factor, 0.55, 2.25);
+        this.camera.targetZoom = M.clamp(this.camera.targetZoom * factor, 0.55, 3.0);
       }, { passive: false });
 
       window.addEventListener('keydown', (e) => {
@@ -512,7 +512,7 @@ window.Dinker = window.Dinker || {};
           const loc = D.LOCATIONS[this.currentLocation] || D.LOCATIONS.facility;
           this.camera.x = loc.camX;
           this.camera.y = loc.camY;
-          this.camera.targetZoom = 1.0;
+          this.camera.targetZoom = loc.zoom || 1.45;
         } else if (code === 'Digit1') this.ui.selectTool('grab');
         else if (code === 'Digit2') this.ui.selectTool('npc_subject');
         else if (code === 'Digit3') this.ui.selectTool('gun_pistol');

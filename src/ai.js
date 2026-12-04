@@ -252,7 +252,7 @@ window.Dinker = window.Dinker || {};
     _findGroundY(npc) {
       const pelvis = npc.parts.pelvis.body;
       const floorY = this.game.physics.bounds.bottom;
-      const hits = this.game.physics.raycast(pelvis.x, pelvis.y + 6, 0, 1, 140);
+      const hits = this.game.physics.raycast(pelvis.x, pelvis.y + 6, 0, 1, 160 * npc.cfg.scale);
       for (let i = 0; i < hits.length; i++) {
         const h = hits[i];
         if (h.isWall) return Math.min(floorY, h.y);

@@ -318,7 +318,8 @@ window.Dinker = window.Dinker || {};
       const sx = Math.round(mouse.sx);
       const sy = Math.round(mouse.sy);
       const now = performance.now() * 0.001;
-      const SCALE = 2; // 16x16 pixel sprite -> crisp 32x32 retro cursor
+      const SCALE = 2; // Crisp 32x32 UI/hand cursor
+      const WSCALE = 2 * M.clamp(game.camera.zoom, 0.85, 2.5); // World-matched scale for held guns, blades, props & NPC previews!
 
       cctx.save();
       cctx.scale(this.dpr, this.dpr);
@@ -367,24 +368,22 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 4. FIREARMS -> ACTUALLY HOLD THE PIXEL-ART GUN ON YOUR MOUSE (with live recoil & barrel aim pip!)
+      // 4. FIREARMS -> ACTUALLY HOLD THE PIXEL-ART GUN ON YOUR MOUSE (matched to world zoom!)
       if (tool.startsWith('gun_')) {
         const S = D.Sprites.props;
         const spr = S[tool] || S.gun_pistol;
         const dir = game.weaponFacing || 1;
         const recoil = game.cursorRecoil || 0;
-        const w = spr.width * SCALE;
-        const h = spr.height * SCALE;
+        const w = spr.width * WSCALE;
+        const h = spr.height * WSCALE;
 
         cctx.save();
-        // Position barrel tip right behind cursor hotspot (sx, sy) with live recoil kickback & muzzle climb!
-        cctx.translate(sx - dir * (12 + recoil * 0.8), sy + 2);
+        cctx.translate(sx - dir * (12 * game.camera.zoom + recoil * 0.8), sy + 2);
         cctx.scale(dir, 1);
         cctx.rotate(-recoil * 0.025);
         cctx.drawImage(spr, -w + 4, -h * 0.5, w, h);
         cctx.restore();
 
-        // Crisp 2px pixel aim dot right at exact click point (sx, sy)
         cctx.fillStyle = '#0a0d12';
         cctx.fillRect(sx - 2, sy - 2, 4, 4);
         cctx.fillStyle = tool === 'gun_railgun' ? '#7be3ff' : '#ffe294';
@@ -404,8 +403,8 @@ window.Dinker = window.Dinker || {};
         else if (tool === 'melee_hammer') spr = S.melee_hammer;
         else if (tool === 'melee_chainsaw') spr = S.melee_chainsaw;
 
-        const w = spr.width * SCALE;
-        const h = spr.height * SCALE;
+        const w = spr.width * WSCALE;
+        const h = spr.height * WSCALE;
         const jx = (tool === 'melee_chainsaw' && mouse.down) ? ((Math.random() * 5 - 2) | 0) : 0;
         const jy = (tool === 'melee_chainsaw' && mouse.down) ? ((Math.random() * 5 - 2) | 0) : 0;
         const swing = tool === 'melee_chainsaw'
@@ -416,7 +415,6 @@ window.Dinker = window.Dinker || {};
         cctx.translate(sx + jx, sy + jy);
         cctx.scale(dir, 1);
         cctx.rotate(swing);
-        // Grip/blade centered cleanly on cursor so swinging slices right where you swipe!
         cctx.drawImage(spr, -w * 0.65, -h * 0.5, w, h);
         cctx.restore();
         cctx.restore();
@@ -428,10 +426,10 @@ window.Dinker = window.Dinker || {};
         const spr = D.Sprites.props.liq_flame;
         const dir = game.weaponFacing || 1;
         const jy = mouse.down ? ((Math.sin(now * 45) * 2) | 0) : 0;
-        const w = spr.width * SCALE;
-        const h = spr.height * SCALE;
+        const w = spr.width * WSCALE;
+        const h = spr.height * WSCALE;
         cctx.save();
-        cctx.translate(sx - dir * 8, sy + jy);
+        cctx.translate(sx - dir * 8 * game.camera.zoom, sy + jy);
         cctx.scale(dir, 1);
         cctx.drawImage(spr, -w + 4, -h * 0.5, w, h);
         cctx.restore();
@@ -464,8 +462,8 @@ window.Dinker = window.Dinker || {};
       if (tool.startsWith('exp_')) {
         const expKind = tool.slice(4);
         const spr = D.Sprites.props[expKind] || D.Sprites.props.grenade;
-        const w = spr.width * SCALE;
-        const h = spr.height * SCALE;
+        const w = spr.width * WSCALE;
+        const h = spr.height * WSCALE;
         cctx.drawImage(spr, sx - w * 0.5, sy - h * 0.5, w, h);
         if (Math.sin(now * 16) > 0) {
           cctx.fillStyle = '#ff4f2e';
@@ -521,7 +519,7 @@ window.Dinker = window.Dinker || {};
         return;
       }
 
-      // 11. SPAWN PROPS -> translucent pixel preview of the actual prop held on cursor!
+      // 11. SPAWN PROPS -> translucent pixel preview of the actual prop held on cursor (world-matched scale!)
       if (tool.startsWith('prop_')) {
         const pk = tool.slice(5);
         const spr = pk === 'turret' ? D.Sprites.props.turret_base : D.Sprites.props[pk];
@@ -530,8 +528,8 @@ window.Dinker = window.Dinker || {};
           cctx.globalAlpha = 0.82;
           cctx.translate(sx, sy);
           cctx.rotate(game.placeAngle);
-          const w = spr.width * SCALE;
-          const h = spr.height * SCALE;
+          const w = spr.width * WSCALE;
+          const h = spr.height * WSCALE;
           cctx.drawImage(spr, -w * 0.5, -h * 0.5, w, h);
           cctx.restore();
         }
@@ -543,12 +541,13 @@ window.Dinker = window.Dinker || {};
       if (tool.startsWith('npc_')) {
         const nt = tool.slice(4);
         const rSpr = D.Sprites.ragdolls[nt] || D.Sprites.ragdolls.subject;
+        const hs = Math.round(14 * WSCALE);
         cctx.save();
         cctx.globalAlpha = 0.88;
-        cctx.drawImage(rSpr.head, sx - 12, sy - 12, 24, 24);
+        cctx.drawImage(rSpr.head, sx - hs * 0.5, sy - hs * 0.5, hs, hs);
         cctx.fillStyle = '#11141a';
-        cctx.fillRect(sx - 4, sy - 2, 2, 3);
-        cctx.fillRect(sx + 2, sy - 2, 2, 3);
+        cctx.fillRect(sx - 5, sy - 3, 3, 4);
+        cctx.fillRect(sx + 2, sy - 3, 3, 4);
         cctx.restore();
         cctx.restore();
         return;
