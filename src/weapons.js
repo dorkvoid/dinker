@@ -1,0 +1,583 @@
+window.Dinker = window.Dinker || {};
+
+(function (D) {
+  const CFG = D.CONFIG;
+  const M = D.Math;
+
+  const GUN_SPECS = {
+    pistol:  { pellets: 1, spread: 0.025, dmg: 38, force: 360, rate: 0.2, pierce: 1, color: '#ffe599', width: 2 },
+    shotgun: { pellets: 8, spread: 0.16,  dmg: 26, force: 290, rate: 0.65, pierce: 1, color: '#ffcc75', width: 2.2 },
+    smg:     { pellets: 1, spread: 0.065, dmg: 22, force: 220, rate: 0.08, pierce: 1, color: '#ffe599', width: 1.8 },
+    minigun: { pellets: 1, spread: 0.09,  dmg: 24, force: 250, rate: 0.042, pierce: 1, color: '#ffd166', width: 2 },
+    railgun: { pellets: 1, spread: 0.002, dmg: 165, force: 1200, rate: 0.85, pierce: 8, color: '#7be3ff', width: 5.5 }
+  };
+
+  class WeaponSystem {
+    constructor(game) {
+      this.game = game;
+      this.cooldown = 0;
+      this.blackHole = null; // { x, y, radius, age }
+      this.activeBeam = null; // { x1, y1, x2, y2, color }
+      this.slashTrail = []; // recent swipe points for crisp blade trail
+    }
+
+    update(dt) {
+      if (this.cooldown > 0) this.cooldown -= dt;
+      this.activeBeam = null;
+
+      // Decay blade trail
+      let w = 0;
+      for (let i = 0; i < this.slashTrail.length; i++) {
+        this.slashTrail[i].life -= dt;
+        if (this.slashTrail[i].life > 0) this.slashTrail[w++] = this.slashTrail[i];
+      }
+      this.slashTrail.length = w;
+    }
+
+    // Universal physics + gore explosion
+    explode(x, y, opts = {}) {
+      const radius = opts.radius || 240;
+      const force = opts.force || 1400;
+      const maxDmg = opts.damage || 150;
+      const fire = !!opts.fire;
+      const nuke = !!opts.nuke;
+      const upwardBias = opts.upwardBias || 0.28;
+
+      const particles = this.game.particles;
+      particles.addShockwave(x, y, radius * 1.18, nuke ? '#ffe8b8' : '#ffb870', nuke ? 0.55 : 0.3, nuke ? 8 : 5);
+      if (nuke) {
+        particles.addShockwave(x, y, radius * 0.72, '#ffffff', 0.35, 6);
+        this.game.screenFlash = 0.85;
+      } else {
+        this.game.screenFlash = Math.max(this.game.screenFlash, 0.22);
+      }
+      particles.addFlash(x, y, radius * 0.65, nuke ? '#ffffff' : '#ffbb5c', nuke ? 0.16 : 0.09);
+      particles.burstFire(x, y, nuke ? 45 : 18, 0, -140);
+      particles.burstSmoke(x, y, nuke ? 36 : 16, true, radius * 0.2);
+      particles.burstSparks(x, y, nuke ? 42 : 22, 0, -1, '#ffd978');
+
+      if (this.game.decals) {
+        this.game.decals.scorch(x, y, radius * 0.45);
+      }
+      if (this.game.audio) {
+        this.game.audio.playExplosion(nuke ? 1.8 : 1.0);
+      }
+      this.game.addShake(nuke ? 26 : 12);
+      this.game.triggerHitstop(nuke ? 0.055 : 0.025);
+
+      // Ignite nearby napalm
+      this.game.fluids.igniteNear(x, y, radius * 1.15);
+
+      // Apply radial blast to every body
+      const affectedNpcs = new Set();
+      for (const b of this.game.physics.bodies) {
+        if (b.dead) continue;
+        const dx = b.x - x;
+        const dy = b.y - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > radius) continue;
+
+        const falloff = 1 - dist / radius;
+        const falloffSq = falloff * falloff;
+        const nx = dist > 1 ? dx / dist : 0;
+        const ny = dist > 1 ? dy / dist : -1;
+
+        if (b.invMass > 0) {
+          const imp = force * falloff * Math.min(2.2, b.mass);
+          b.applyImpulse(nx * imp, (ny - upwardBias) * imp);
+          b.angVel += M.rand(-18, 18) * falloff;
+        }
+
+        if (b.owner && b.owner.isRagdoll && b.limb) {
+          const npc = b.owner;
+          const limb = b.limb;
+          const dmg = maxDmg * falloffSq * (nuke ? 1.3 : 1.0);
+          if (dmg > 6) {
+            npc.damageLimb(limb, dmg, { kind: 'explosion', x: b.x, y: b.y, nx, ny });
+          }
+          if (fire || nuke) {
+            limb.burn = Math.min(1, limb.burn + falloff * (nuke ? 0.95 : 0.55));
+            if (falloff > 0.35) npc.ignite(limb, 6);
+          }
+          affectedNpcs.add(npc);
+        } else if (b.owner && b.owner.isProp) {
+          b.owner.damage(maxDmg * falloff, b.x, b.y);
+          if (fire && falloff > 0.3) b.owner.ignite();
+        }
+      }
+
+      // Blow fluids outward dramatically
+      const fluids = this.game.fluids;
+      for (let i = 0; i < fluids.count; i++) {
+        const f = fluids.pool[i];
+        const dx = f.x - x;
+        const dy = f.y - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius && dist > 1) {
+          const p = (1 - dist / radius) * force * 0.7;
+          f.vx += (dx / dist) * p;
+          f.vy += (dy / dist - 0.3) * p;
+        }
+      }
+    }
+
+    // Direct gun firing (used by player weapons, armed NPCs, and auto-turrets)
+    fireGunFrom(type, ox, oy, angle, shooter = null) {
+      const spec = GUN_SPECS[type] || GUN_SPECS.pistol;
+      const particles = this.game.particles;
+
+      if (this.game.audio) this.game.audio.playGun(type);
+      particles.addFlash(ox, oy, type === 'railgun' ? 46 : (type === 'shotgun' ? 38 : 22), spec.color, 0.055);
+      if (type !== 'railgun') {
+        particles.spawnCasing(ox - Math.cos(angle) * 8, oy - Math.sin(angle) * 8, Math.cos(angle) >= 0 ? 1 : -1);
+      }
+
+      if (shooter === null) {
+        this.game.addShake(type === 'railgun' ? 9 : (type === 'shotgun' ? 7 : (type === 'minigun' ? 2.5 : 3)));
+      }
+
+      for (let p = 0; p < spec.pellets; p++) {
+        const a = angle + M.rand(-spec.spread, spec.spread);
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const hits = this.game.physics.raycast(ox, oy, dx, dy, 2600);
+
+        let endX = ox + dx * 2200;
+        let endY = oy + dy * 2200;
+        let remainingPierce = spec.pierce;
+
+        for (let i = 0; i < hits.length; i++) {
+          const h = hits[i];
+          if (h.body && shooter && (h.body.owner === shooter)) continue;
+
+          endX = h.x;
+          endY = h.y;
+
+          if (h.isWall) {
+            particles.burstSparks(h.x, h.y, type === 'railgun' ? 18 : 6, h.nx, h.ny, '#ffd978');
+            if (this.game.decals) this.game.decals.bulletHole(h.x, h.y);
+            if (this.game.audio) this.game.audio.playImpact(340, 'concrete', 'metal');
+            break;
+          }
+
+          const b = h.body;
+          if (b.invMass > 0) {
+            b.applyImpulse(dx * spec.force, dy * spec.force, h.x - b.x, h.y - b.y);
+          }
+
+          if (b.owner && b.owner.isRagdoll && b.limb) {
+            const npc = b.owner;
+            const limb = b.limb;
+            npc.damageLimb(limb, spec.dmg, { kind: 'bullet', x: h.x, y: h.y, nx: -dx, ny: -dy });
+            // Exit splatter behind body!
+            particles.burstBlood(h.x + dx * 14, h.y + dy * 14, type === 'railgun' ? 24 : 9, dx, dy, 420, npc.cfg.blood);
+            if (this.game.decals) {
+              this.game.decals.splatterBlood(h.x + dx * 26, h.y + dy * 26, type === 'railgun' ? 1.8 : 0.75, npc.cfg.blood, dx, dy);
+            }
+            if (type === 'railgun' && limb.name === 'head') {
+              npc.popHead(dx, dy);
+            }
+          } else if (b.owner && b.owner.isProp) {
+            b.owner.damage(spec.dmg, h.x, h.y);
+            particles.burstSparks(h.x, h.y, 7, h.nx, h.ny, '#ffd978');
+          }
+
+          remainingPierce--;
+          if (remainingPierce <= 0) break;
+        }
+
+        particles.addTracer(ox, oy, endX, endY, spec.color, spec.width, type === 'railgun' ? 0.24 : 0.065);
+        if (type === 'railgun') {
+          particles.addShockwave(ox, oy, 75, '#7be3ff', 0.18, 3);
+        }
+      }
+    }
+
+    // Player fires firearm targeting cursor directly (from side offset for crisp directional punch + exit splatter)
+    firePlayerGun(toolId, wx, wy, shiftHeld) {
+      const gunType = toolId.slice(4);
+      if (shiftHeld && (gunType === 'pistol' || gunType === 'shotgun' || gunType === 'smg')) {
+        this.game.spawnProp(toolId, wx, wy);
+        return;
+      }
+      const spec = GUN_SPECS[gunType] || GUN_SPECS.pistol;
+      if (this.cooldown > 0) return;
+      this.cooldown = spec.rate;
+
+      // Shoot from slight offset toward the nearest horizontal chamber edge so shots feel directional & punchy
+      const camCenterX = this.game.camera.x;
+      const fromRight = wx < camCenterX;
+      const ox = wx + (fromRight ? 76 : -76);
+      const oy = wy - 8;
+      const angle = Math.atan2(wy - oy, wx - ox);
+      this.fireGunFrom(gunType, ox, oy, angle, null);
+    }
+
+    // Melee swipe / chainsaw execution
+    handleMelee(toolId, prevX, prevY, wx, wy, dt) {
+      const vx = (wx - prevX) / Math.max(dt, 0.008);
+      const vy = (wy - prevY) / Math.max(dt, 0.008);
+      const speed = Math.hypot(vx, vy);
+
+      if (toolId === 'melee_chainsaw') {
+        if (this.game.audio) this.game.audio.playChainsaw();
+        this.slashTrail.push({ x1: prevX, y1: prevY, x2: wx, y2: wy, color: '#ff6e42', width: 5, life: 0.09 });
+        for (const b of this.game.physics.bodies) {
+          if (b.dead || b.isSensor) continue;
+          if (!b.containsPoint(wx, wy, 20)) continue;
+          if (b.owner && b.owner.isRagdoll && b.limb) {
+            const npc = b.owner;
+            npc.damageLimb(b.limb, 210 * dt, { kind: 'sharp', x: wx, y: wy, nx: M.rand(-1, 1), ny: -1 });
+            b.vx += M.rand(-180, 180) * dt * 15;
+            b.vy -= 140 * dt * 15;
+            this.game.particles.burstBlood(wx, wy, 5, M.rand(-1, 1), -1, 380, npc.cfg.blood);
+            this.game.addShake(2.2);
+          } else if (b.owner && b.owner.isProp) {
+            b.owner.damage(120 * dt, wx, wy);
+            this.game.particles.burstSparks(wx, wy, 3, 0, -1, '#ffd978');
+          }
+        }
+        return;
+      }
+
+      if (speed < 190) return;
+
+      const isKatana = toolId === 'melee_katana';
+      const isHammer = toolId === 'melee_hammer';
+      const trailCol = isKatana ? '#eef6ff' : (isHammer ? '#c4946c' : '#cbd5e1');
+      this.slashTrail.push({ x1: prevX, y1: prevY, x2: wx, y2: wy, color: trailCol, width: isHammer ? 7 : 3, life: 0.14 });
+
+      if (speed > 420 && this.game.audio) {
+        this.game.audio.playBlade(isHammer);
+      }
+
+      const dx = vx / speed;
+      const dy = vy / speed;
+      const radius = isHammer ? 24 : 16;
+
+      for (const b of this.game.physics.bodies) {
+        if (b.dead || b.isSensor) continue;
+        if (M.pointToSegDistSq(b.x, b.y, prevX, prevY, wx, wy) > (radius + (b.r || Math.max(b.hw, b.hh))) ** 2) continue;
+
+        const power = M.clamp(speed / 900, 0.35, 2.4);
+        if (b.invMass > 0) {
+          const mult = isHammer ? 880 : 320;
+          b.applyImpulse(dx * mult * power, dy * mult * power);
+        }
+
+        if (b.owner && b.owner.isRagdoll && b.limb) {
+          const npc = b.owner;
+          const limb = b.limb;
+          if (isHammer) {
+            npc.damageLimb(limb, 52 * power, { kind: 'blunt', x: b.x, y: b.y, nx: -dx, ny: -dy });
+            if (this.game.audio) this.game.audio.playImpact(680 * power, 'flesh', 'metal');
+            this.game.addShake(6 * power);
+          } else {
+            npc.damageLimb(limb, (isKatana ? 65 : 38) * power, { kind: 'sharp', x: b.x, y: b.y, nx: -dx, ny: -dy });
+            // Clean anime katana dismemberment on fast slice!
+            if (isKatana && speed > 920) {
+              for (const j of npc.jointList) {
+                if (!j.broken && j.partB === limb) {
+                  npc.severJoint(j.name);
+                  break;
+                }
+              }
+            }
+          }
+        } else if (b.owner && b.owner.isProp) {
+          b.owner.damage((isHammer ? 55 : 28) * power, wx, wy);
+        }
+      }
+    }
+
+    // Spray liquids & flamethrower
+    handleLiquid(toolId, wx, wy, dt) {
+      const type = toolId.slice(4);
+      if (this.game.audio) this.game.audio.playLiquid(type);
+
+      if (type === 'flame') {
+        const angle = M.rand(-0.35, 0.35) + (this.game.mouse.vx < -20 ? Math.PI : 0);
+        const dirX = Math.abs(this.game.mouse.vx) > 25 || Math.abs(this.game.mouse.vy) > 25
+          ? this.game.mouse.vx : Math.cos(angle) * 260;
+        const dirY = Math.abs(this.game.mouse.vx) > 25 || Math.abs(this.game.mouse.vy) > 25
+          ? this.game.mouse.vy : Math.sin(angle) * 260;
+        const len = Math.hypot(dirX, dirY) || 1;
+        const nx = dirX / len;
+        const ny = dirY / len;
+
+        this.game.particles.burstFire(wx, wy, 4, nx * 360, ny * 360 - 40);
+        this.game.fluids.igniteNear(wx, wy, 85);
+
+        for (const b of this.game.physics.bodies) {
+          if (b.dead) continue;
+          if (M.distSq(wx, wy, b.x, b.y) < 75 * 75) {
+            if (b.owner && b.owner.isRagdoll && b.limb) {
+              b.owner.ignite(b.limb, 6.5);
+            } else if (b.owner && b.owner.isProp) {
+              b.owner.ignite();
+            }
+          }
+        }
+        return;
+      }
+
+      // Spawn pooled liquid particles
+      const count = type === 'water' ? 4 : 3;
+      for (let i = 0; i < count; i++) {
+        this.game.fluids.spawn(
+          type,
+          wx + M.rand(-8, 8),
+          wy + M.rand(-8, 8),
+          this.game.mouse.vx * 0.35 + M.rand(-95, 95),
+          this.game.mouse.vy * 0.35 + M.rand(-40, 120)
+        );
+      }
+    }
+
+    // God powers!
+    handleGodHold(toolId, wx, wy, dt) {
+      const particles = this.game.particles;
+
+      if (toolId === 'god_blackhole') {
+        if (!this.blackHole) this.blackHole = { x: wx, y: wy, radius: 340, age: 0 };
+        this.blackHole.x = wx;
+        this.blackHole.y = wy;
+        this.blackHole.age += dt;
+        const r = Math.min(480, 260 + this.blackHole.age * 70);
+        this.blackHole.radius = r;
+
+        if (this.game.audio) this.game.audio.playGod('blackhole');
+        this.game.addShake(2.2);
+
+        // Orbiting accretion sparks
+        if (Math.random() < 0.7) {
+          const a = Math.random() * Math.PI * 2;
+          const d = M.rand(36, 130);
+          particles.spawn({
+            type: 'spark',
+            x: wx + Math.cos(a) * d,
+            y: wy + Math.sin(a) * d,
+            vx: -Math.cos(a) * 280 - Math.sin(a) * 240,
+            vy: -Math.sin(a) * 280 + Math.cos(a) * 240,
+            size: 2.5,
+            color: M.pick(['#b57dff', '#7c4dff', '#ffffff']),
+            life: 0.25,
+            gravity: 0
+          });
+        }
+
+        // Pull all bodies & tear limbs at the core!
+        for (const b of this.game.physics.bodies) {
+          if (b.dead || b.invMass === 0) continue;
+          const dx = wx - b.x;
+          const dy = wy - b.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > r || dist < 1) continue;
+
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const pull = (1 - dist / r) * 4200 + 850;
+          // Inward gravity + swirling tangential pull
+          b.vx += (nx * pull - ny * pull * 0.32) * dt;
+          b.vy += (ny * pull + nx * pull * 0.32) * dt;
+
+          if (dist < 36 && b.owner && b.owner.isRagdoll && b.limb) {
+            b.owner.damageLimb(b.limb, 120 * dt, { kind: 'explosion', x: b.x, y: b.y, nx, ny });
+          }
+        }
+        // Pull fluids too
+        for (let i = 0; i < this.game.fluids.count; i++) {
+          const f = this.game.fluids.pool[i];
+          const dx = wx - f.x;
+          const dy = wy - f.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < r && dist > 6) {
+            f.vx += (dx / dist) * 2800 * dt;
+            f.vy += (dy / dist) * 2800 * dt;
+          }
+        }
+      } else if (toolId === 'god_lightning') {
+        if (this.cooldown <= 0) {
+          this.cooldown = 0.14;
+          const topY = this.game.physics.bounds.top + 6;
+          particles.addLightning(wx + M.rand(-90, 90), topY, wx, wy, '#7be3ff', 0.19);
+          particles.addFlash(wx, wy, 75, '#a8f0ff', 0.08);
+          particles.burstSparks(wx, wy, 20, 0, -1, '#7be3ff');
+          if (this.game.audio) this.game.audio.playGod('lightning');
+          this.game.addShake(7);
+          this.game.fluids.igniteNear(wx, wy, 90);
+          this.game.fluids.conductElectricity(wx, wy, 170);
+
+          for (const npc of this.game.ragdolls) {
+            if (npc.dead) continue;
+            const c = npc.getCenter();
+            if (M.distSq(wx, wy, c.x, c.y) < 120 * 120) {
+              npc.electrocute(1.25);
+              if (Math.random() < 0.35) npc.ignite(npc.parts.torso, 4);
+            }
+          }
+          for (const prop of this.game.props) {
+            if (!prop.dead && M.distSq(wx, wy, prop.body.x, prop.body.y) < 105 * 105) {
+              prop.damage(45, wx, wy);
+              prop.ignite();
+            }
+          }
+        }
+      } else if (toolId === 'god_laser') {
+        const ox = this.game.camera.x;
+        const oy = this.game.physics.bounds.top + 8;
+        const dx = wx - ox;
+        const dy = wy - oy;
+        const len = Math.hypot(dx, dy) || 1;
+        const ndx = dx / len;
+        const ndy = dy / len;
+
+        const hits = this.game.physics.raycast(ox, oy, ndx, ndy, 2600);
+        let endX = ox + ndx * 2200;
+        let endY = oy + ndy * 2200;
+
+        for (const h of hits) {
+          endX = h.x;
+          endY = h.y;
+          if (h.isWall) {
+            particles.burstSparks(h.x, h.y, 4, h.nx, h.ny, '#ff637d');
+            if (this.game.decals && Math.random() < 0.4) this.game.decals.scorch(h.x, h.y, 10);
+            break;
+          }
+          const b = h.body;
+          if (b.owner && b.owner.isRagdoll && b.limb) {
+            b.owner.damageLimb(b.limb, 280 * dt, { kind: 'sharp', x: h.x, y: h.y, nx: -ndx, ny: -ndy });
+            b.limb.burn = Math.min(1, b.limb.burn + dt * 1.4);
+            if (Math.random() < dt * 20) {
+              particles.burstFire(h.x, h.y, 2, 0, -60);
+              particles.burstBlood(h.x, h.y, 4, ndx, ndy, 320, b.owner.cfg.blood);
+            }
+          } else if (b.owner && b.owner.isProp) {
+            b.owner.damage(190 * dt, h.x, h.y);
+            b.owner.ignite();
+            particles.burstSparks(h.x, h.y, 4, h.nx, h.ny, '#ff738a');
+            break;
+          }
+        }
+
+        this.activeBeam = { x1: ox, y1: oy, x2: endX, y2: endY, color: '#ff3b5c' };
+        this.game.fluids.igniteNear(endX, endY, 65);
+        if (this.game.audio) this.game.audio.playGod('laser');
+      } else if (toolId === 'god_vortex') {
+        if (this.game.audio) this.game.audio.playGod('vortex');
+        const r = 240;
+        for (const b of this.game.physics.bodies) {
+          if (b.dead || b.invMass === 0) continue;
+          const dx = wx - b.x;
+          const dy = wy - b.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > r || dist < 1) continue;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          // Levitate & swirl smoothly with mouse velocity!
+          b.vx += (nx * 1400 - ny * 1100 + this.game.mouse.vx * 2.2 - b.vx * 2.4) * dt;
+          b.vy += (ny * 1400 + nx * 1100 + this.game.mouse.vy * 2.2 - b.vy * 2.4) * dt;
+        }
+        if (Math.random() < 0.45) {
+          const a = Math.random() * Math.PI * 2;
+          particles.spawn({
+            type: 'spark',
+            x: wx + Math.cos(a) * M.rand(20, 120),
+            y: wy + Math.sin(a) * M.rand(20, 120),
+            vx: -Math.sin(a) * 200,
+            vy: Math.cos(a) * 200,
+            size: 2.5,
+            color: '#58d68d',
+            life: 0.25,
+            gravity: 0
+          });
+        }
+      } else if (toolId === 'god_vaporize') {
+        const r = 46;
+        for (const b of this.game.physics.bodies) {
+          if (b.dead || b.isSensor) continue;
+          if (M.distSq(wx, wy, b.x, b.y) > r * r) continue;
+
+          // Turn limb or prop directly into rising glowing pixel ash!
+          for (let k = 0; k < 14; k++) {
+            particles.spawn({
+              type: 'fire',
+              x: b.x + M.rand(-12, 12),
+              y: b.y + M.rand(-12, 12),
+              vx: M.rand(-45, 45),
+              vy: M.rand(-160, -40),
+              size: M.rand(2.5, 5),
+              color: M.pick(['#ffffff', '#ffb74d', '#ff6e42', '#474c54']),
+              life: M.rand(0.4, 1.1),
+              gravity: -0.25,
+              drag: 0.96
+            });
+          }
+          if (this.game.audio) this.game.audio.playGod('vaporize');
+
+          if (b.owner && b.owner.isRagdoll && b.limb) {
+            const npc = b.owner;
+            const limb = b.limb;
+            limb.crushed = true;
+            limb.severed = true;
+            b.dead = true;
+            for (const j of npc.jointList) {
+              if (j.partA === limb || j.partB === limb) j.broken = true;
+            }
+            if (limb.name === 'head') npc.headPopped = true;
+            if (limb.name === 'head' || limb.name === 'torso') npc.kill(true);
+          } else if (b.owner && b.owner.isProp) {
+            b.owner.remove();
+          }
+        }
+      }
+    }
+
+    handleGodClick(toolId, wx, wy) {
+      if (toolId === 'god_shockwave') {
+        const r = 340;
+        this.game.particles.addShockwave(wx, wy, r, '#e6f0ff', 0.32, 6);
+        this.game.particles.addShockwave(wx, wy, r * 0.65, '#7be3ff', 0.22, 3);
+        if (this.game.audio) this.game.audio.playGod('shockwave');
+        this.game.addShake(11);
+
+        for (const b of this.game.physics.bodies) {
+          if (b.dead || b.invMass === 0) continue;
+          const dx = b.x - wx;
+          const dy = b.y - wy;
+          const d = Math.hypot(dx, dy);
+          if (d > r || d < 1) continue;
+          const p = (1 - d / r) * 1850;
+          b.applyImpulse((dx / d) * p * b.mass, ((dy / d) - 0.25) * p * b.mass);
+          if (b.owner && b.owner.isRagdoll) {
+            b.owner.stunTimer = Math.max(b.owner.stunTimer, 1.4);
+            b.owner.vocalize('scream');
+          }
+        }
+      }
+    }
+
+    releaseBlackHole() {
+      if (!this.blackHole) return;
+      const { x, y, radius } = this.blackHole;
+      this.blackHole = null;
+      // Violent radial slingshot release!
+      this.game.particles.addShockwave(x, y, radius * 0.9, '#c38fff', 0.34, 6);
+      if (this.game.audio) this.game.audio.playGod('shockwave');
+      this.game.addShake(12);
+      for (const b of this.game.physics.bodies) {
+        if (b.dead || b.invMass === 0) continue;
+        const dx = b.x - x;
+        const dy = b.y - y;
+        const d = Math.hypot(dx, dy);
+        if (d < radius && d > 1) {
+          const f = (1 - d / radius) * 1650;
+          b.vx += (dx / d) * f;
+          b.vy += (dy / d) * f;
+        }
+      }
+    }
+  }
+
+  D.WeaponSystem = WeaponSystem;
+})(window.Dinker);

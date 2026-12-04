@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DINKER // Sandbox Facility</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Minimalist non-invasive HUD overlay -->
+  <div id="hud" class="hud">
+    <!-- Top-left subtle brand & active tool badge -->
+    <div class="top-left-bar">
+      <div class="brand-pill" title="DINKER Sandbox Facility">
+        <span class="brand-dot"></span>
+        <span class="brand-name">DINKER</span>
+        <span class="brand-sector">04</span>
+      </div>
+      <div id="active-tool-pill" class="active-tool-pill">GRAB</div>
+    </div>
+
+    <!-- Top-right compact world controls -->
+    <div class="top-right-bar">
+      <button id="btn-slowmo" class="hud-pill" data-tip="Slow Motion [Space]">1.0x</button>
+      <button id="btn-pause" class="hud-pill" data-tip="Pause Physics [P]">RUN</button>
+      <button id="btn-gravity" class="hud-pill" data-tip="Cycle Gravity [V]">1G</button>
+      <div class="pill-sep"></div>
+      <button id="btn-scene" class="hud-pill" data-tip="Load Preset Chamber">SCENES</button>
+      <button id="btn-clean" class="hud-pill" data-tip="Clean Gore & Decals [C]">CLEAN</button>
+      <button id="btn-clear" class="hud-pill danger" data-tip="Clear Chamber [Del]">CLEAR</button>
+      <div class="pill-sep"></div>
+      <button id="btn-audio" class="hud-pill icon-only" data-tip="Toggle Sound [M]" aria-label="Toggle Sound">SFX</button>
+      <button id="btn-hide-hud" class="hud-pill icon-only" data-tip="Hide HUD [H]" aria-label="Hide HUD">UI</button>
+      <div id="fps-badge" class="fps-badge">60</div>
+    </div>
+
+    <!-- Left slim category rail -->
+    <nav id="category-rail" class="category-rail" aria-label="Tool Categories"></nav>
+
+    <!-- Collapsible compact item palette -->
+    <aside id="tool-drawer" class="tool-drawer hidden" aria-label="Tool Palette">
+      <div class="drawer-header">
+        <span id="drawer-title">TOOLS</span>
+        <button id="drawer-close" class="drawer-close" aria-label="Close">×</button>
+      </div>
+      <div id="drawer-grid" class="drawer-grid"></div>
+    </aside>
+
+    <!-- Scene preset compact popover -->
+    <div id="scene-popover" class="scene-popover hidden">
+      <div class="popover-title">CHAMBER PRESETS</div>
+      <button class="scene-opt" data-scene="default">Lab Default</button>
+      <button class="scene-opt" data-scene="duel">Armed Duel</button>
+      <button class="scene-opt" data-scene="sawmill">Sawmill Pit</button>
+      <button class="scene-opt" data-scene="crowd">Crowd Chaos</button>
+      <button class="scene-opt" data-scene="turret">Turret Range</button>
+      <button class="scene-opt" data-scene="empty">Empty Chamber</button>
+    </div>
+
+    <!-- Bottom subtle contextual whisper -->
+    <div id="bottom-hint" class="bottom-hint"></div>
+  </div>
+
+  <!-- Minimal floating unhide button when HUD is hidden -->
+  <button id="btn-show-hud" class="show-hud-btn hidden" title="Show HUD [H]">HUD</button>
+
+  <!-- Right-click contextual entity menu -->
+  <div id="context-menu" class="context-menu hidden"></div>
+
+  <!-- Core modular scripts (classic defer: works identically via file:// and HTTP) -->
+  <script defer src="src/config.js"></script>
+  <script defer src="src/math.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/decals.js"></script>
+  <script defer src="src/particles.js"></script>
+  <script defer src="src/fluids.js"></script>
+  <script defer src="src/physics.js"></script>
+  <script defer src="src/ragdoll.js"></script>
+  <script defer src="src/ai.js"></script>
+  <script defer src="src/props.js"></script>
+  <script defer src="src/weapons.js"></script>
+  <script defer src="src/sprites.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
