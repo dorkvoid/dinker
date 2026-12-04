@@ -68,6 +68,7 @@ window.Dinker = window.Dinker || {};
 
       this.ui = new D.UIController(this);
       this.ui.syncStatus();
+      this.applySettings();
 
       this._bindEvents();
       this.loadScene('default');
@@ -88,12 +89,21 @@ window.Dinker = window.Dinker || {};
       };
     }
 
+    applySettings() {
+      this.audio.updateVolumes();
+      document.body.classList.toggle('native-cursor', !D.SETTINGS.customCursor);
+    }
+
     addShake(amount) {
-      this.shake = Math.min(28, this.shake + amount);
+      const mult = D.SETTINGS ? D.SETTINGS.screenShake : 0.45;
+      if (mult <= 0) return;
+      this.shake = Math.min(20 * mult, this.shake + amount * mult);
     }
 
     triggerHitstop(seconds) {
-      this.hitstop = Math.max(this.hitstop, seconds);
+      const mult = D.SETTINGS ? D.SETTINGS.hitstop : 0.6;
+      if (mult <= 0) return;
+      this.hitstop = Math.max(this.hitstop, seconds * mult);
     }
 
     spawnRagdoll(type, x, y) {
@@ -259,36 +269,41 @@ window.Dinker = window.Dinker || {};
       if (a.owner && a.owner.isProp) a.owner.onImpact(b, cx, cy, nx, ny, speed);
       if (b && b.owner && b.owner.isProp) b.owner.onImpact(a, cx, cy, -nx, -ny, speed);
 
-      // High-velocity impact trauma on ragdolls (tough & sturdy: normal falls & spawns never injure!)
+      // High-velocity impact trauma on ragdolls (normal falls safe; scaled by Fall Damage option!)
       const applyRagdollImpact = (limbBody, otherBody, dirNx, dirNy) => {
         if (!limbBody.owner || !limbBody.owner.isRagdoll || !limbBody.limb) return;
         const npc = limbBody.owner;
         if (npc.spawnGrace > 0) return;
-        if (speed < 620) return;
+        const fallScale = D.SETTINGS ? D.SETTINGS.fallDamage : 0.5;
+        if (fallScale <= 0 || speed < 640) return;
         const limb = limbBody.limb;
         const otherMass = otherBody ? (otherBody.invMass === 0 ? 12 : otherBody.mass) : 10;
         const energy = speed * Math.min(2.2, 0.55 + otherMass * 0.12);
 
-        if (energy > 920) {
-          const dmg = (energy - 840) * 0.15;
+        if (energy > 960) {
+          const dmg = (energy - 880) * 0.13 * fallScale;
           npc.damageLimb(limb, dmg, { kind: 'blunt', x: cx, y: cy, nx: dirNx, ny: dirNy });
-          if (speed > 1180 && limb.name === 'head' && otherMass >= 8) {
+          if (speed > 1220 && limb.name === 'head' && otherMass >= 8 && fallScale >= 0.4) {
             npc.popHead(dirNx, dirNy);
           }
-          if (speed > 700) this.addShake(Math.min(7, speed * 0.005));
+          if (speed > 760) this.addShake(Math.min(5, speed * 0.004));
         }
       };
 
       applyRagdollImpact(a, b, nx, ny);
       if (b) applyRagdollImpact(b, a, -nx, -ny);
 
+      // Skip clang/spark spam for sticky C4 packs
+      const isC4 = (a.owner && a.owner.kind === 'c4') || (b && b.owner && b.owner.kind === 'c4');
+      if (isC4) return;
+
       // Material sparks on hard metal slams
-      if (speed > 360 && (a.material === 'metal' || (b && b.material === 'metal'))) {
+      if (speed > 380 && (a.material === 'metal' || (b && b.material === 'metal'))) {
         this.particles.burstSparks(cx, cy, Math.min(10, (speed / 90) | 0), nx, ny, '#ffd978');
       }
 
       // Impact audio
-      if (speed > 195) {
+      if (speed > 225) {
         this.audio.playImpact(speed, a.material, b ? b.material : 'concrete');
       }
     }
@@ -303,7 +318,7 @@ window.Dinker = window.Dinker || {};
         this.mouse.sy = e.clientY;
         this.mouse.shift = e.shiftKey;
         this.mouse.overUI = e.target !== this.canvas;
-        this.mouse.overClickable = !!(e.target && e.target.closest && e.target.closest('button, a'));
+        this.mouse.overClickable = !!(e.target && e.target.closest && e.target.closest('button, a, input'));
       });
 
       document.documentElement.addEventListener('pointerleave', () => {
@@ -462,9 +477,12 @@ window.Dinker = window.Dinker || {};
           } else {
             this.clearAll();
           }
+        } else if (code === 'KeyO') {
+          this.ui.toggleOptions();
         } else if (code === 'Escape') {
           this.ui.closeDrawer();
           this.ui.closeScenePopover();
+          this.ui.closeOptions();
           this.ui.hideContextMenu();
           this.linkStart = null;
         } else if (code === 'Digit0') {
@@ -565,13 +583,17 @@ window.Dinker = window.Dinker || {};
       }
 
       if (tool === 'exp_c4') {
-        const host = this.physics.queryPoint(wx, wy, 6);
+        // Ignore existing C4 packs as weld hosts so placing many C4s close together NEVER glitches or spams noise!
+        const host = this.physics.queryPoint(wx, wy, 6, b => !(b.owner && b.owner.kind === 'c4'));
         const prop = this.spawnProp('c4', wx, wy, { angle: this.placeAngle });
+        // Sticky C4 does not collide with neighboring C4s or limbs/props once placed
+        prop.body.category = CFG.CAT.WEAPON_HELD;
+        prop.body.mask = CFG.CAT.WORLD;
         if (host && host !== prop.body) {
           const loc = host.worldToLocal(wx, wy);
           this.physics.addWeld({ bodyA: host, bodyB: prop.body, ax: loc.x, ay: loc.y, bx: 0, by: 0, breakForce: 3200, tag: 'c4' });
         } else {
-          // Stick to back wall
+          // Stick cleanly to back wall
           prop.body.setFrozen(true);
         }
         this.audio.playClick(820);

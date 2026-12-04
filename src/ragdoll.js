@@ -220,22 +220,22 @@ window.Dinker = window.Dinker || {};
 
     _build(cx, cy) {
       const s = this.cfg.scale;
-      // Flat-to-camera proportions: outer left/right arms and clear left/right legs!
-      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 35 * s, r: 12 * s, mass: 1.3, hp: 165, zIndex: 4 });
-      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 11, hh: 15, mass: 3.4, hp: 290, zIndex: 3 });
-      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 14 * s, hw: 10, hh: 7.5, mass: 2.3, hp: 230, zIndex: 2 });
+      // Flat-to-camera proportions with sweet-spot People Playground HP (sturdy vs falls, lethal vs guns/blasts!)
+      const head = this._makeLimb('head', { shape: 'circle', x: cx, y: cy - 35 * s, r: 12 * s, mass: 1.3, hp: 95, zIndex: 4 });
+      const torso = this._makeLimb('torso', { x: cx, y: cy - 8 * s, hw: 11, hh: 15, mass: 3.4, hp: 140, zIndex: 3 });
+      const pelvis = this._makeLimb('pelvis', { x: cx, y: cy + 14 * s, hw: 10, hh: 7.5, mass: 2.3, hp: 115, zIndex: 2 });
 
       // Arms mounted cleanly at outer left & right shoulders
-      const uArmL = this._makeLimb('uArmL', { x: cx - 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 95, zIndex: 5 });
-      const fArmL = this._makeLimb('fArmL', { x: cx - 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 85, zIndex: 6 });
-      const uArmR = this._makeLimb('uArmR', { x: cx + 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 95, zIndex: 5 });
-      const fArmR = this._makeLimb('fArmR', { x: cx + 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 85, zIndex: 6 });
+      const uArmL = this._makeLimb('uArmL', { x: cx - 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 65, zIndex: 5 });
+      const fArmL = this._makeLimb('fArmL', { x: cx - 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 60, zIndex: 6 });
+      const uArmR = this._makeLimb('uArmR', { x: cx + 14 * s, y: cy - 8 * s, hw: 4.5, hh: 11.5, mass: 0.85, hp: 65, zIndex: 5 });
+      const fArmR = this._makeLimb('fArmR', { x: cx + 14 * s, y: cy + 13 * s, hw: 4.2, hh: 11.5, mass: 0.7, hp: 60, zIndex: 6 });
 
       // Legs mounted clearly under left & right hips (feet end at cy + 72 * s)
-      const thighL = this._makeLimb('thighL', { x: cx - 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 120, zIndex: 1 });
-      const shinL = this._makeLimb('shinL', { x: cx - 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 110, zIndex: 1 });
-      const thighR = this._makeLimb('thighR', { x: cx + 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 120, zIndex: 2 });
-      const shinR = this._makeLimb('shinR', { x: cx + 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 110, zIndex: 2 });
+      const thighL = this._makeLimb('thighL', { x: cx - 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 80, zIndex: 1 });
+      const shinL = this._makeLimb('shinL', { x: cx - 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 75, zIndex: 1 });
+      const thighR = this._makeLimb('thighR', { x: cx + 6 * s, y: cy + 32 * s, hw: 5.0, hh: 14, mass: 1.4, hp: 80, zIndex: 2 });
+      const shinR = this._makeLimb('shinR', { x: cx + 6 * s, y: cy + 58 * s, hw: 4.6, hh: 14, mass: 1.2, hp: 75, zIndex: 2 });
 
       // Articulated joints (symmetric knee range so walking left & right both bend cleanly!)
       this._link('neck', torso, head, 0, -15, 0, 12, -0.62, 0.62, 4200);
@@ -393,10 +393,18 @@ window.Dinker = window.Dinker || {};
       const nx = opts.nx || 0;
       const ny = opts.ny || -1;
 
-      // Armor reduces bullet/sharp/blunt on torso & pelvis
-      let dmg = amount;
+      // Scale incoming damage by user's NPC Durability setting
+      const dur = D.SETTINGS ? Math.max(0.25, D.SETTINGS.npcDurability) : 1.0;
+      let dmg = amount / dur;
       if ((limb.name === 'torso' || limb.name === 'pelvis') && this.cfg.armor > 0 && kind !== 'acid' && kind !== 'electric') {
         dmg *= (1 - this.cfg.armor);
+      }
+
+      // Explosions & heavy bullet hits stagger active standing muscles so knockback truly ragdolls them!
+      if (kind === 'explosion' && dmg > 10) {
+        this.stunTimer = Math.max(this.stunTimer, 1.4);
+      } else if (kind === 'bullet' && dmg > 14) {
+        this.stunTimer = Math.max(this.stunTimer, dmg > 36 ? 0.55 : 0.24);
       }
 
       // Frozen limbs shatter dramatically on blunt/explosion/bullet impact!
@@ -432,8 +440,8 @@ window.Dinker = window.Dinker || {};
         this.game.particles.burstBlood(hitX, hitY, Math.min(14, (dmg * 0.22) | 0), nx, ny, 190, this.cfg.blood);
       }
 
-      // Bone fracture on genuinely heavy trauma
-      if (!limb.broken && dmg > 78 && (kind === 'blunt' || kind === 'explosion')) {
+      // Bone fracture on heavy trauma
+      if (!limb.broken && dmg > 52 && (kind === 'blunt' || kind === 'explosion')) {
         limb.broken = true;
         for (const j of this.jointList) {
           if (j.partB === limb) {
@@ -447,11 +455,11 @@ window.Dinker = window.Dinker || {};
 
       // Sever limb reliably when HP depleted by sharp, bullets, explosions, acid, or heavy crush!
       if (limb.hp <= 0) {
-        if (limb.name === 'head' && (kind === 'explosion' || dmg > 75 || limb.hp < -55)) {
+        if (limb.name === 'head' && (kind === 'explosion' || dmg > 55 || limb.hp < -35)) {
           this.popHead(-nx, -ny);
           return;
         }
-        if (kind === 'sharp' || kind === 'explosion' || kind === 'bullet' || kind === 'acid' || (kind === 'blunt' && dmg > 65)) {
+        if (kind === 'sharp' || kind === 'explosion' || kind === 'bullet' || kind === 'acid' || (kind === 'blunt' && dmg > 55)) {
           if (limb.name === 'torso') {
             if (kind === 'sharp' || kind === 'explosion') this.severJoint('waist');
           } else {
@@ -460,12 +468,12 @@ window.Dinker = window.Dinker || {};
         }
       }
 
-      // Head trauma causes concussion / KO / death (resilient enough to survive glancing blows)
+      // Lethal head/torso thresholds (clean & decisive for guns/blasts while falls stay safe!)
       if (limb.name === 'head') {
-        this.consciousness = Math.max(0, this.consciousness - dmg * 0.55);
-        if (dmg > 48) this.stunTimer = Math.max(this.stunTimer, 1.2);
-        if (limb.hp <= -45) this.kill();
-      } else if (limb.name === 'torso' && limb.hp <= -65) {
+        this.consciousness = Math.max(0, this.consciousness - dmg * 0.85);
+        if (dmg > 26) this.stunTimer = Math.max(this.stunTimer, 0.9);
+        if (limb.hp <= 0) this.kill();
+      } else if (limb.name === 'torso' && limb.hp <= 0) {
         this.kill();
       }
 

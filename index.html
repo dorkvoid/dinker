@@ -32,6 +32,7 @@
       <button id="btn-clear" class="hud-pill danger" data-tip="Clear Chamber [Del]">CLEAR</button>
       <div class="pill-sep"></div>
       <button id="btn-audio" class="hud-pill icon-only" data-tip="Toggle Sound [M]" aria-label="Toggle Sound">SFX</button>
+      <button id="btn-options" class="hud-pill" data-tip="Options [O]">OPT</button>
       <button id="btn-hide-hud" class="hud-pill icon-only" data-tip="Hide HUD [H]" aria-label="Hide HUD">UI</button>
       <div id="fps-badge" class="fps-badge">60</div>
     </div>
@@ -58,6 +59,53 @@
       <button class="scene-opt" data-scene="turret">Turret Range</button>
       <button class="scene-opt" data-scene="empty">Empty Chamber</button>
     </div>
+
+    <!-- Minimalist Pixel Options Panel -->
+    <aside id="options-panel" class="options-panel hidden" aria-label="Game Options">
+      <div class="drawer-header">
+        <span>OPTIONS</span>
+        <button id="options-close" class="drawer-close" aria-label="Close">×</button>
+      </div>
+      <div class="options-body">
+        <div class="opt-row">
+          <div class="opt-top"><span>Screen Shake</span><span id="val-shake" class="opt-val">45%</span></div>
+          <input id="opt-shake" type="range" min="0" max="150" step="5" value="45">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>Impact Hitstop</span><span id="val-hitstop" class="opt-val">60%</span></div>
+          <input id="opt-hitstop" type="range" min="0" max="100" step="10" value="60">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>NPC Durability</span><span id="val-durability" class="opt-val">1.0x</span></div>
+          <input id="opt-durability" type="range" min="50" max="200" step="10" value="100">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>Fall Damage</span><span id="val-fall" class="opt-val">50%</span></div>
+          <input id="opt-fall" type="range" min="0" max="150" step="10" value="50">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>Gore Level</span><span id="val-gore" class="opt-val">NORMAL</span></div>
+          <input id="opt-gore" type="range" min="0" max="2" step="1" value="1">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>Master Volume</span><span id="val-vol" class="opt-val">72%</span></div>
+          <input id="opt-vol" type="range" min="0" max="100" step="5" value="72">
+        </div>
+        <div class="opt-row">
+          <div class="opt-top"><span>Ambience</span><span id="val-amb" class="opt-val">55%</span></div>
+          <input id="opt-amb" type="range" min="0" max="100" step="5" value="55">
+        </div>
+        <div class="opt-toggle-row">
+          <span>Explosion Flash</span>
+          <button id="opt-flash" class="opt-toggle active">ON</button>
+        </div>
+        <div class="opt-toggle-row">
+          <span>Retro Mouse</span>
+          <button id="opt-cursor" class="opt-toggle active">ON</button>
+        </div>
+        <button id="opt-reset" class="opt-reset-btn">RESET DEFAULTS</button>
+      </div>
+    </aside>
 
     <!-- Bottom subtle contextual whisper -->
     <div id="bottom-hint" class="bottom-hint"></div>

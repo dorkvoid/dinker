@@ -266,6 +266,13 @@ window.Dinker = window.Dinker || {};
 
     addWeld(opts) {
       const w = opts instanceof WeldJoint ? opts : new WeldJoint(opts);
+      // Prevent welded bodies from violently colliding with their own host!
+      if (w.bodyA && w.bodyB) {
+        if (!w.bodyA.noCollideWith) w.bodyA.noCollideWith = new Set();
+        if (!w.bodyB.noCollideWith) w.bodyB.noCollideWith = new Set();
+        w.bodyA.noCollideWith.add(w.bodyB.id);
+        w.bodyB.noCollideWith.add(w.bodyA.id);
+      }
       this.welds.push(w);
       return w;
     }
@@ -977,12 +984,13 @@ window.Dinker = window.Dinker || {};
       }
     }
 
-    queryPoint(wx, wy, pad = 6) {
+    queryPoint(wx, wy, pad = 6, filter = null) {
       let best = null;
       let bestScore = Infinity;
       for (let i = this.bodies.length - 1; i >= 0; i--) {
         const b = this.bodies[i];
         if (b.dead) continue;
+        if (filter && !filter(b)) continue;
         if (wx < b.minX - pad || wx > b.maxX + pad || wy < b.minY - pad || wy > b.maxY + pad) continue;
         if (b.containsPoint(wx, wy, pad)) {
           const d = M.distSq(wx, wy, b.x, b.y);

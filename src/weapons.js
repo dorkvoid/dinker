@@ -62,14 +62,13 @@ window.Dinker = window.Dinker || {};
       if (this.game.audio) {
         this.game.audio.playExplosion(nuke ? 1.8 : 1.0);
       }
-      this.game.addShake(nuke ? 26 : 12);
-      this.game.triggerHitstop(nuke ? 0.055 : 0.025);
+      this.game.addShake(nuke ? 16 : 8);
+      this.game.triggerHitstop(nuke ? 0.045 : 0.02);
 
       // Ignite nearby napalm
       this.game.fluids.igniteNear(x, y, radius * 1.15);
 
-      // Apply radial blast to every body
-      const affectedNpcs = new Set();
+      // Apply radial blast to every body (strong ragdoll launch + reliable blast trauma!)
       for (const b of this.game.physics.bodies) {
         if (b.dead) continue;
         const dx = b.x - x;
@@ -78,28 +77,27 @@ window.Dinker = window.Dinker || {};
         if (dist > radius) continue;
 
         const falloff = 1 - dist / radius;
-        const falloffSq = falloff * falloff;
         const nx = dist > 1 ? dx / dist : 0;
         const ny = dist > 1 ? dy / dist : -1;
 
         if (b.invMass > 0) {
-          const imp = force * falloff * Math.min(2.2, b.mass);
+          const imp = force * Math.pow(falloff, 0.75) * Math.min(2.6, b.mass);
           b.applyImpulse(nx * imp, (ny - upwardBias) * imp);
-          b.angVel += M.rand(-18, 18) * falloff;
+          b.angVel += M.rand(-20, 20) * falloff;
         }
 
         if (b.owner && b.owner.isRagdoll && b.limb) {
           const npc = b.owner;
           const limb = b.limb;
-          const dmg = maxDmg * falloffSq * (nuke ? 1.3 : 1.0);
-          if (dmg > 6) {
+          npc.stunTimer = Math.max(npc.stunTimer, 1.5);
+          const dmg = maxDmg * Math.pow(falloff, 1.25) * (nuke ? 1.45 : 1.0);
+          if (dmg > 5) {
             npc.damageLimb(limb, dmg, { kind: 'explosion', x: b.x, y: b.y, nx, ny });
           }
           if (fire || nuke) {
             limb.burn = Math.min(1, limb.burn + falloff * (nuke ? 0.95 : 0.55));
             if (falloff > 0.35) npc.ignite(limb, 6);
           }
-          affectedNpcs.add(npc);
         } else if (b.owner && b.owner.isProp) {
           b.owner.damage(maxDmg * falloff, b.x, b.y);
           if (fire && falloff > 0.3) b.owner.ignite();
@@ -122,7 +120,7 @@ window.Dinker = window.Dinker || {};
       }
 
       if (shooter === null) {
-        this.game.addShake(type === 'railgun' ? 9 : (type === 'shotgun' ? 7 : (type === 'minigun' ? 2.5 : 3)));
+        this.game.addShake(type === 'railgun' ? 6 : (type === 'shotgun' ? 4.5 : (type === 'minigun' ? 1.4 : 1.8)));
         this.game.cursorRecoil = Math.min(18, (this.game.cursorRecoil || 0) + (type === 'shotgun' ? 12 : (type === 'railgun' ? 14 : (type === 'minigun' ? 4 : 7))));
       }
 
@@ -152,7 +150,10 @@ window.Dinker = window.Dinker || {};
 
           const b = h.body;
           if (b.invMass > 0) {
-            b.applyImpulse(dx * spec.force, dy * spec.force, h.x - b.x, h.y - b.y);
+            b.applyImpulse(dx * spec.force * 1.45, dy * spec.force * 1.45 - 35, h.x - b.x, h.y - b.y);
+            if (b.owner && b.owner.isRagdoll && b.owner.parts.torso && !b.owner.parts.torso.crushed) {
+              b.owner.parts.torso.body.applyImpulse(dx * spec.force * 0.55, dy * spec.force * 0.45 - 25);
+            }
           }
 
           if (b.owner && b.owner.isRagdoll && b.limb) {

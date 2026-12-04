@@ -26,6 +26,7 @@ window.Dinker = window.Dinker || {};
       this.elFps = document.getElementById('fps-badge');
       this.elCtxMenu = document.getElementById('context-menu');
       this.elScenePop = document.getElementById('scene-popover');
+      this.elOptions = document.getElementById('options-panel');
 
       this.btnSlowmo = document.getElementById('btn-slowmo');
       this.btnPause = document.getElementById('btn-pause');
@@ -34,11 +35,14 @@ window.Dinker = window.Dinker || {};
       this.btnClean = document.getElementById('btn-clean');
       this.btnClear = document.getElementById('btn-clear');
       this.btnAudio = document.getElementById('btn-audio');
+      this.btnOptions = document.getElementById('btn-options');
       this.btnHideHud = document.getElementById('btn-hide-hud');
       this.btnShowHud = document.getElementById('btn-show-hud');
 
       this._buildRail();
       this._bindControls();
+      this._bindOptions();
+      this.syncOptions();
       this.selectTool('grab');
     }
 
@@ -186,6 +190,17 @@ window.Dinker = window.Dinker || {};
         this.syncStatus();
       });
 
+      this.btnOptions.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.game.audio.unlock();
+        this.game.audio.playClick(620);
+        this.closeScenePopover();
+        this.elOptions.classList.toggle('hidden');
+        this.btnOptions.classList.toggle('active', !this.elOptions.classList.contains('hidden'));
+      });
+
+      document.getElementById('options-close').addEventListener('click', () => this.closeOptions());
+
       this.btnHideHud.addEventListener('click', () => this.toggleHud());
       this.btnShowHud.addEventListener('click', () => this.toggleHud());
 
@@ -194,10 +209,103 @@ window.Dinker = window.Dinker || {};
         if (!this.elScenePop.contains(e.target) && e.target !== this.btnScene) {
           this.closeScenePopover();
         }
+        if (!this.elOptions.contains(e.target) && e.target !== this.btnOptions) {
+          this.closeOptions();
+        }
         if (!this.elCtxMenu.contains(e.target)) {
           this.hideContextMenu();
         }
       });
+    }
+
+    _bindOptions() {
+      const S = D.SETTINGS;
+      const goreVals = [0.4, 1.0, 1.8];
+
+      const onRange = (id, fn) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          fn(parseFloat(el.value));
+          D.saveSettings();
+          this.syncOptions();
+          this.game.applySettings();
+        });
+      };
+
+      onRange('opt-shake', v => { S.screenShake = v / 100; });
+      onRange('opt-hitstop', v => { S.hitstop = v / 100; });
+      onRange('opt-durability', v => { S.npcDurability = v / 100; });
+      onRange('opt-fall', v => { S.fallDamage = v / 100; });
+      onRange('opt-gore', v => { S.goreLevel = goreVals[v | 0] || 1.0; });
+      onRange('opt-vol', v => { S.masterVolume = v / 100; });
+      onRange('opt-amb', v => { S.ambienceVolume = v / 100; });
+
+      document.getElementById('opt-flash').addEventListener('click', () => {
+        S.screenFlash = !S.screenFlash;
+        D.saveSettings();
+        this.syncOptions();
+        this.game.applySettings();
+      });
+
+      document.getElementById('opt-cursor').addEventListener('click', () => {
+        S.customCursor = !S.customCursor;
+        D.saveSettings();
+        this.syncOptions();
+        this.game.applySettings();
+      });
+
+      document.getElementById('opt-reset').addEventListener('click', () => {
+        D.resetSettings();
+        this.syncOptions();
+        this.game.applySettings();
+        this.game.audio.playClick(520);
+      });
+    }
+
+    syncOptions() {
+      const S = D.SETTINGS;
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+      setVal('opt-shake', Math.round(S.screenShake * 100));
+      setTxt('val-shake', Math.round(S.screenShake * 100) + '%');
+
+      setVal('opt-hitstop', Math.round(S.hitstop * 100));
+      setTxt('val-hitstop', Math.round(S.hitstop * 100) + '%');
+
+      setVal('opt-durability', Math.round(S.npcDurability * 100));
+      setTxt('val-durability', S.npcDurability.toFixed(1) + 'x');
+
+      setVal('opt-fall', Math.round(S.fallDamage * 100));
+      setTxt('val-fall', Math.round(S.fallDamage * 100) + '%');
+
+      const gIdx = S.goreLevel < 0.7 ? 0 : (S.goreLevel > 1.3 ? 2 : 1);
+      setVal('opt-gore', gIdx);
+      setTxt('val-gore', ['LOW', 'NORMAL', 'BRUTAL'][gIdx]);
+
+      setVal('opt-vol', Math.round(S.masterVolume * 100));
+      setTxt('val-vol', Math.round(S.masterVolume * 100) + '%');
+
+      setVal('opt-amb', Math.round(S.ambienceVolume * 100));
+      setTxt('val-amb', Math.round(S.ambienceVolume * 100) + '%');
+
+      const bf = document.getElementById('opt-flash');
+      if (bf) { bf.textContent = S.screenFlash ? 'ON' : 'OFF'; bf.classList.toggle('active', S.screenFlash); }
+
+      const bc = document.getElementById('opt-cursor');
+      if (bc) { bc.textContent = S.customCursor ? 'ON' : 'OFF'; bc.classList.toggle('active', S.customCursor); }
+    }
+
+    toggleOptions() {
+      this.closeScenePopover();
+      this.elOptions.classList.toggle('hidden');
+      this.btnOptions.classList.toggle('active', !this.elOptions.classList.contains('hidden'));
+    }
+
+    closeOptions() {
+      this.elOptions.classList.add('hidden');
+      this.btnOptions.classList.remove('active');
     }
 
     closeScenePopover() {
@@ -211,6 +319,7 @@ window.Dinker = window.Dinker || {};
       if (this.hudHidden) {
         this.closeDrawer();
         this.closeScenePopover();
+        this.closeOptions();
         this.hideContextMenu();
       }
     }

@@ -97,7 +97,9 @@ window.Dinker = window.Dinker || {};
     }
 
     burstBlood(x, y, count = 14, dirX = 0, dirY = -1, speed = 260, palette = CFG.COLORS.BLOOD_RED) {
-      for (let i = 0; i < count; i++) {
+      const goreMult = D.SETTINGS ? D.SETTINGS.goreLevel : 1.0;
+      const n = Math.max(1, Math.round(count * goreMult));
+      for (let i = 0; i < n; i++) {
         const ang = Math.atan2(dirY, dirX) + M.rand(-1.25, 1.25);
         const spd = speed * M.rand(0.25, 1.35);
         this.spawn({
@@ -115,16 +117,18 @@ window.Dinker = window.Dinker || {};
           bounce: 0.08
         });
       }
-      if (this.decals && count >= 5) {
-        this.decals.splatterBlood(x, y, Math.min(2.2, count / 12), palette, dirX, dirY);
+      if (this.decals && n >= 3) {
+        this.decals.splatterBlood(x, y, Math.min(2.6, (n / 12) * Math.max(0.6, goreMult)), palette, dirX, dirY);
       }
     }
 
     burstGore(x, y, count = 8, palette = CFG.COLORS.BLOOD_RED, isBone = false) {
+      const goreMult = D.SETTINGS ? D.SETTINGS.goreLevel : 1.0;
+      const n = Math.max(1, Math.round(count * goreMult));
       const meatCols = palette === CFG.COLORS.BLOOD_ANDROID
         ? ['#476175', '#2a3d4d', '#59c9e8', '#1b2630']
         : ['#781219', '#9c1b23', '#5c0e13', '#d9d2c5'];
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < n; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = M.rand(140, 560);
         const bone = isBone || Math.random() < 0.25;

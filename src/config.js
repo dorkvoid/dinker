@@ -169,6 +169,38 @@ window.Dinker = window.Dinker || {};
     }
   ];
 
+  // User-adjustable persistent game settings
+  const DEFAULT_SETTINGS = {
+    screenShake: 0.45,     // 0 .. 1.5
+    hitstop: 0.6,          // 0 .. 1.0
+    screenFlash: true,
+    goreLevel: 1.0,        // 0.4 (Low) | 1.0 (Normal) | 1.8 (Brutal)
+    npcDurability: 1.0,    // 0.5 .. 2.0
+    fallDamage: 0.5,       // 0 .. 1.5
+    masterVolume: 0.72,    // 0 .. 1.0
+    ambienceVolume: 0.55,  // 0 .. 1.0
+    customCursor: true
+  };
+
+  const STORAGE_KEY = 'dinker_settings_v1';
+  let loadedSettings = { ...DEFAULT_SETTINGS };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) loadedSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch (_) {}
+
+  D.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
+  D.SETTINGS = loadedSettings;
+  D.saveSettings = function () {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(D.SETTINGS));
+    } catch (_) {}
+  };
+  D.resetSettings = function () {
+    Object.assign(D.SETTINGS, DEFAULT_SETTINGS);
+    D.saveSettings();
+  };
+
   // Quick lookup map for tools
   D.TOOLS_BY_ID = {};
   for (const cat of D.CATALOG) {

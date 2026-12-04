@@ -261,7 +261,7 @@ window.Dinker = window.Dinker || {};
 
       const game = this.game;
       const mouse = game.mouse;
-      if (!mouse.inside) return;
+      if (!mouse.inside || !D.SETTINGS.customCursor) return;
 
       const C = D.Sprites.cursors;
       if (!C) return;
@@ -913,7 +913,7 @@ window.Dinker = window.Dinker || {};
         ctx.fillRect(0, 0, this.viewW, this.viewH);
       }
 
-      if (this.game.screenFlash > 0.01) {
+      if (this.game.screenFlash > 0.01 && D.SETTINGS.screenFlash) {
         ctx.fillStyle = `rgba(255, 240, 210, ${Math.min(0.85, this.game.screenFlash)})`;
         ctx.fillRect(0, 0, this.viewW, this.viewH);
       }

@@ -42,7 +42,7 @@ window.Dinker = window.Dinker || {};
       comp.release.value = 0.14;
 
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.72;
+      this.master.gain.value = this.muted ? 0 : D.SETTINGS.masterVolume;
       this.master.connect(comp);
       comp.connect(this.ctx.destination);
 
@@ -66,8 +66,16 @@ window.Dinker = window.Dinker || {};
 
     setMuted(flag) {
       this.muted = !!flag;
-      if (this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
+      this.updateVolumes();
+    }
+
+    updateVolumes() {
+      if (!this.ctx) return;
+      if (this.master) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : D.SETTINGS.masterVolume, this.ctx.currentTime, 0.04);
+      }
+      if (this.ambienceBus) {
+        this.ambienceBus.gain.setTargetAtTime(D.SETTINGS.ambienceVolume * 0.36, this.ctx.currentTime, 0.06);
       }
     }
 
@@ -132,7 +140,7 @@ window.Dinker = window.Dinker || {};
     _startAmbience() {
       const ctx = this.ctx;
       this.ambienceBus = ctx.createGain();
-      this.ambienceBus.gain.value = 0.22;
+      this.ambienceBus.gain.value = D.SETTINGS.ambienceVolume * 0.36;
       this.ambienceBus.connect(this.master);
 
       // Deep HVAC facility rumble
