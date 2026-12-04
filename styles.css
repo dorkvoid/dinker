@@ -1,6 +1,6 @@
 @font-face {
-  font-family: 'Pixellari';
-  src: url('assets/fonts/Pixellari.ttf') format('truetype');
+  font-family: 'Superstar';
+  src: url('assets/fonts/superstar_memesbruh03.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
   --cyan: #59c9e8;
   --green: #58d68d;
   --amber: #e5b249;
-  --font-ui: 'Pixellari', 'Courier New', monospace;
+  --font-ui: 'Superstar', 'Courier New', monospace;
 }
 
 * {
