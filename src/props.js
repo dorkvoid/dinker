@@ -149,11 +149,17 @@ window.Dinker = window.Dinker || {};
       if (this.bounceAnim > 0) this.bounceAnim = Math.max(0, this.bounceAnim - dt * 5);
       if (this.armTimer > 0) this.armTimer -= dt;
 
-      // Burning crates & barrels
+      // Burning crates & barrels with thick dark smoke & glowing embers
       if (this.onFire) {
         this.fireTimer -= dt;
-        if (Math.random() < dt * 16) {
-          this.game.particles.burstFire(this.body.x, this.body.y - 10, 1, this.body.vx * 0.2, -90);
+        if (Math.random() < dt * 18) {
+          this.game.particles.burstFire(this.body.x, this.body.y - 10, 1, this.body.vx * 0.2, -95);
+        }
+        if (Math.random() < dt * 10) {
+          this.game.particles.burstSmoke(this.body.x, this.body.y - 16, 1, true, 8, 0.8);
+        }
+        if (Math.random() < dt * 5) {
+          this.game.particles.burstEmbers(this.body.x, this.body.y - 10, 1, 8);
         }
         if (this.kind === 'crate') {
           this.hp -= dt * 12;
@@ -220,11 +226,12 @@ window.Dinker = window.Dinker || {};
             w.bodyA.applyForce(fx * thrust * 0.85, fy * thrust * 0.85, dt);
           }
         }
-        if (Math.random() < dt * 45) {
+        if (Math.random() < dt * 48) {
           const ex = this.body.x - fx * 16;
           const ey = this.body.y - fy * 16;
           this.game.particles.burstFire(ex, ey, 2, -fx * 320, -fy * 320);
-          this.game.particles.burstSmoke(ex, ey, 1, false, 4);
+          this.game.particles.burstSteam(ex - fx * 6, ey - fy * 6, 2, 6, 75);
+          if (Math.random() < 0.35) this.game.particles.burstSparks(ex, ey, 1, -fx, -fy, '#ffd978');
         }
         if (this.game.audio) this.game.audio.playLiquid('flame');
       }
@@ -285,6 +292,8 @@ window.Dinker = window.Dinker || {};
           other.owner.vocalize('scream');
         }
         this.bounceAnim = 1.0;
+        // Pneumatic air-burst steam puff from piston!
+        this.game.particles.burstSteam(this.body.x + upX * 8, this.body.y + upY * 8, 8, 16, 110);
         if (this.game.audio) this.game.audio.playGod('shockwave');
         return;
       }

@@ -320,9 +320,14 @@ window.Dinker = window.Dinker || {};
       const isC4 = (a.owner && a.owner.kind === 'c4') || (b && b.owner && b.owner.kind === 'c4');
       if (isC4) return;
 
-      // Material sparks on hard metal slams
-      if (speed > 380 && (a.material === 'metal' || (b && b.material === 'metal'))) {
-        this.particles.burstSparks(cx, cy, Math.min(10, (speed / 90) | 0), nx, ny, '#ffd978');
+      // Material sparks & realistic surface impact dust clouds!
+      if (speed > 340 && (a.material === 'metal' || (b && b.material === 'metal'))) {
+        this.particles.burstSparks(cx, cy, Math.min(12, (speed / 80) | 0), nx, ny, '#ffd978');
+      }
+      const heavyHit = (a.mass >= 4 || (b && b.mass >= 4) || speed > 520);
+      if (speed > 260 && heavyHit && (!b || b.isLevelBlock || b.material === 'concrete' || a.material === 'concrete')) {
+        const dustN = Math.min(10, Math.max(3, ((speed - 200) / 85) | 0));
+        this.particles.burstDust(cx, cy, dustN, nx, ny, a.material === 'wood' ? '#b58d63' : null, Math.min(170, speed * 0.25));
       }
 
       // Impact audio

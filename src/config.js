@@ -31,7 +31,7 @@ window.Dinker = window.Dinker || {};
     ],
 
     // Performance caps
-    MAX_PARTICLES: 2200,
+    MAX_PARTICLES: 3400,
     MAX_FLUIDS: 900,
     MAX_RAGDOLLS: 22,
     MAX_PROPS: 120,

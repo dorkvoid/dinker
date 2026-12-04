@@ -52,9 +52,16 @@ window.Dinker = window.Dinker || {};
         this.game.screenFlash = Math.max(this.game.screenFlash, 0.22);
       }
       particles.addFlash(x, y, radius * 0.65, nuke ? '#ffffff' : '#ffbb5c', nuke ? 0.16 : 0.09);
-      particles.burstFire(x, y, nuke ? 45 : 18, 0, -140);
-      particles.burstSmoke(x, y, nuke ? 36 : 16, true, radius * 0.2);
+      particles.burstFire(x, y, nuke ? 52 : 24, 0, -150);
+      particles.burstSmoke(x, y, nuke ? 48 : 24, true, radius * 0.22, nuke ? 1.45 : 1.1);
+      particles.burstSmoke(x, y - 14, nuke ? 20 : 10, false, radius * 0.18, 0.9);
+      particles.burstEmbers(x, y, nuke ? 45 : 22, radius * 0.2);
+      particles.burstDebris(x, y, nuke ? 22 : 10, true);
+      particles.burstDust(x, y, nuke ? 26 : 12, 0, -1, null, 240);
       particles.burstSparks(x, y, nuke ? 42 : 22, 0, -1, '#ffd978');
+      if (this.game.fluids.boilAt(x, y, radius * 0.55)) {
+        particles.burstSteam(x, y - 12, nuke ? 32 : 18, radius * 0.28, 175);
+      }
 
       if (this.game.decals) {
         this.game.decals.scorch(x, y, radius * 0.45);
@@ -115,6 +122,14 @@ window.Dinker = window.Dinker || {};
 
       if (this.game.audio) this.game.audio.playGun(type);
       particles.addFlash(ox, oy, type === 'railgun' ? 46 : (type === 'shotgun' ? 38 : 22), spec.color, 0.055);
+      // Realistic curling gunsmoke off hot muzzle!
+      particles.burstGunsmoke(
+        ox + Math.cos(angle) * 6,
+        oy + Math.sin(angle) * 6,
+        Math.cos(angle),
+        Math.sin(angle),
+        type === 'shotgun' ? 7 : (type === 'railgun' ? 6 : (type === 'minigun' ? 2 : 3))
+      );
       if (type !== 'railgun') {
         particles.spawnCasing(ox - Math.cos(angle) * 8, oy - Math.sin(angle) * 8, Math.cos(angle) >= 0 ? 1 : -1);
       }
@@ -142,7 +157,13 @@ window.Dinker = window.Dinker || {};
           endY = h.y;
 
           if (h.isWall) {
-            particles.burstSparks(h.x, h.y, type === 'railgun' ? 18 : 6, h.nx, h.ny, '#ffd978');
+            particles.burstSparks(h.x, h.y, type === 'railgun' ? 20 : 6, h.nx, h.ny, '#ffd978');
+            // Concrete dust puff & rock chips on bullet wall/floor impact!
+            particles.burstDust(h.x, h.y, type === 'railgun' ? 12 : 4, h.nx, h.ny, null, 90);
+            if (type === 'railgun') {
+              particles.burstSmoke(h.x, h.y, 6, false, 8, 0.8);
+              particles.burstEmbers(h.x, h.y, 10, 10);
+            }
             if (this.game.decals) this.game.decals.bulletHole(h.x, h.y);
             if (this.game.audio) this.game.audio.playImpact(340, 'concrete', 'metal');
             break;
@@ -180,6 +201,13 @@ window.Dinker = window.Dinker || {};
         particles.addTracer(ox, oy, endX, endY, spec.color, spec.width, type === 'railgun' ? 0.24 : 0.065);
         if (type === 'railgun') {
           particles.addShockwave(ox, oy, 75, '#7be3ff', 0.18, 3);
+          // Ionized plasma vapor trail along entire railgun beam!
+          const dist = Math.hypot(endX - ox, endY - oy);
+          const steps = Math.min(18, Math.max(4, (dist / 65) | 0));
+          for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            particles.burstMist(ox + (endX - ox) * t, oy + (endY - oy) * t, 1, '#b5f2ff', 0, -25, 0.36);
+          }
         }
       }
     }
@@ -293,7 +321,15 @@ window.Dinker = window.Dinker || {};
         const ny = dirY / len;
 
         this.game.particles.burstFire(wx, wy, 4, nx * 360, ny * 360 - 40);
+        if (Math.random() < 0.45) {
+          this.game.particles.burstSmoke(wx + nx * 24, wy + ny * 24 - 8, 1, true, 8, 0.8);
+        }
+        if (Math.random() < 0.35) {
+          this.game.particles.burstEmbers(wx + nx * 20, wy + ny * 20, 1, 8);
+        }
         this.game.fluids.igniteNear(wx, wy, 85);
+        // Boiling water/ice with Flamer creates huge billowing STEAM clouds!
+        this.game.fluids.boilAt(wx + nx * 26, wy + ny * 26, 42);
 
         for (const b of this.game.physics.bodies) {
           if (b.dead) continue;
@@ -396,6 +432,9 @@ window.Dinker = window.Dinker || {};
           particles.addLightning(wx + M.rand(-90, 90), topY, wx, wy, '#7be3ff', 0.19);
           particles.addFlash(wx, wy, 75, '#a8f0ff', 0.08);
           particles.burstSparks(wx, wy, 20, 0, -1, '#7be3ff');
+          particles.burstSmoke(wx, wy, 6, false, 10, 0.9);
+          particles.burstEmbers(wx, wy, 8, 12);
+          this.game.fluids.boilAt(wx, wy, 52);
           if (this.game.audio) this.game.audio.playGod('lightning');
           this.game.addShake(7);
           this.game.fluids.igniteNear(wx, wy, 90);
@@ -434,6 +473,8 @@ window.Dinker = window.Dinker || {};
           endY = h.y;
           if (h.isWall) {
             particles.burstSparks(h.x, h.y, 4, h.nx, h.ny, '#ff637d');
+            if (Math.random() < 0.5) particles.burstSmoke(h.x, h.y, 1, false, 4, 0.7);
+            if (Math.random() < 0.35) particles.burstEmbers(h.x, h.y, 1, 6);
             if (this.game.decals && Math.random() < 0.4) this.game.decals.scorch(h.x, h.y, 10);
             break;
           }
@@ -455,6 +496,7 @@ window.Dinker = window.Dinker || {};
 
         this.activeBeam = { x1: ox, y1: oy, x2: endX, y2: endY, color: '#ff3b5c' };
         this.game.fluids.igniteNear(endX, endY, 65);
+        if (Math.random() < 0.45) this.game.fluids.boilAt(endX, endY, 34);
         if (this.game.audio) this.game.audio.playGod('laser');
       } else if (toolId === 'god_vortex') {
         if (this.game.audio) this.game.audio.playGod('vortex');
@@ -531,6 +573,8 @@ window.Dinker = window.Dinker || {};
         const r = 340;
         this.game.particles.addShockwave(wx, wy, r, '#e6f0ff', 0.32, 6);
         this.game.particles.addShockwave(wx, wy, r * 0.65, '#7be3ff', 0.22, 3);
+        this.game.particles.burstDust(wx, wy, 14, 0, -0.4, null, 240);
+        this.game.particles.burstSteam(wx, wy, 6, 18, 95);
         if (this.game.audio) this.game.audio.playGod('shockwave');
         this.game.addShake(11);
 

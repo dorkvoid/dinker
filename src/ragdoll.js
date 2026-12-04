@@ -612,19 +612,8 @@ window.Dinker = window.Dinker || {};
       if (this.alive && !this.cfg.isAndroid) {
         if (this.headSubmerged) {
           this.oxygen = Math.max(0, this.oxygen - dt * 12);
-          if (Math.random() < dt * 4 && this.parts.head && !this.parts.head.crushed) {
-            this.game.particles.spawn({
-              type: 'smoke',
-              x: this.parts.head.body.x + M.rand(-4, 4),
-              y: this.parts.head.body.y - 8,
-              vx: M.rand(-12, 12),
-              vy: M.rand(-70, -35),
-              size: 4,
-              color: '#d4f3ff',
-              alpha: 0.75,
-              life: 0.65,
-              gravity: -0.25
-            });
+          if (Math.random() < dt * 5 && this.parts.head && !this.parts.head.crushed) {
+            this.game.particles.spawnBubble(this.parts.head.body.x, this.parts.head.body.y - 8);
           }
           if (this.oxygen <= 18) this.consciousness = Math.max(0, this.consciousness - dt * 24);
           if (this.oxygen <= 0) this.kill(true);
@@ -644,16 +633,19 @@ window.Dinker = window.Dinker || {};
           p.bleeding = Math.max(0, p.bleeding - dt * (this.alive ? 0.12 : 0.45));
         }
 
-        // Fire simulation & spreading
+        // Fire simulation, smoke, embers & spreading
         if (p.onFire) {
           p.fireTimer -= dt;
           p.burn = Math.min(1, p.burn + dt * 0.15);
           p.hp -= dt * 11;
-          if (Math.random() < dt * 20) {
-            this.game.particles.burstFire(p.body.x, p.body.y, 1, p.body.vx * 0.2, -90);
+          if (Math.random() < dt * 22) {
+            this.game.particles.burstFire(p.body.x, p.body.y, 1, p.body.vx * 0.2, -95);
+          }
+          if (Math.random() < dt * 11) {
+            this.game.particles.burstSmoke(p.body.x, p.body.y - 8, 1, true, 6, 0.75);
           }
           if (Math.random() < dt * 6) {
-            this.game.particles.burstSmoke(p.body.x, p.body.y - 6, 1, true, 6);
+            this.game.particles.burstEmbers(p.body.x, p.body.y - 4, 1, 6);
           }
           // Spread fire to adjacent connected limbs
           if (Math.random() < dt * 0.55) {
@@ -665,29 +657,20 @@ window.Dinker = window.Dinker || {};
           }
           if (p.fireTimer <= 0) p.onFire = false;
           if (this.alive && p.name === 'torso' && p.hp <= 0) this.kill();
+        } else if (p.burn > 0.42 && Math.random() < dt * 2.4) {
+          // Lingering smoldering smoke curling off charred limbs!
+          this.game.particles.burstSmoke(p.body.x, p.body.y - 4, 1, false, 4, 0.45);
         }
 
-        // Acid corrosion
+        // Acid corrosion & toxic fumes
         if (p.acid > 0.02) {
           p.acid = Math.max(0, p.acid - dt * 0.22);
           p.hp -= dt * 24 * p.acid;
           p.burn = Math.min(1, p.burn + dt * 0.14 * p.acid);
-          if (Math.random() < dt * 10 * p.acid) {
-            this.game.particles.spawn({
-              type: 'smoke',
-              x: p.body.x + M.rand(-6, 6),
-              y: p.body.y + M.rand(-6, 6),
-              vx: M.rand(-15, 15),
-              vy: M.rand(-55, -20),
-              size: M.rand(4, 7),
-              color: '#72ff47',
-              alpha: 0.45,
-              life: 0.45,
-              gravity: -0.2
-            });
+          if (Math.random() < dt * 13 * p.acid) {
+            this.game.particles.burstMist(p.body.x, p.body.y, 1, '#8cff66', 0, -40, 0.48, -0.09);
           }
           if (p.hp <= -20 && p.name !== 'torso' && p.name !== 'pelvis') {
-            // Acid melts limbs clean off
             for (const j of this.jointList) {
               if (!j.broken && j.partB === p) this.severJoint(j.name);
             }
@@ -696,35 +679,27 @@ window.Dinker = window.Dinker || {};
           }
         }
 
-        // Cryo freeze decay & stiffness
+        // Cryo freeze decay, stiffness & sinking cold nitrogen vapor
         if (p.freeze > 0.01) {
           p.freeze = Math.max(0, p.freeze - dt * 0.035);
-          if (p.freeze > 0.5) {
+          if (p.freeze > 0.45) {
             p.body.angularDamping = 3.5;
-            if (Math.random() < dt * 4) {
-              this.game.particles.spawn({
-                type: 'smoke',
-                x: p.body.x + M.rand(-6, 6),
-                y: p.body.y,
-                vx: M.rand(-10, 10),
-                vy: M.rand(10, 35),
-                size: 5,
-                color: '#b5f4ff',
-                alpha: 0.28,
-                life: 0.55,
-                gravity: 0.08
-              });
+            if (Math.random() < dt * 7) {
+              this.game.particles.burstMist(p.body.x, p.body.y, 1, '#c8f8ff', M.rand(-10, 10), 18, 0.34, 0.09);
             }
           } else {
             p.body.angularDamping = 0.25;
           }
         }
 
-        // Electro decay
+        // Electro decay, sparks & ozone smoke
         if (p.electro > 0) {
           p.electro = Math.max(0, p.electro - dt * 1.4);
-          if (Math.random() < dt * 14 * p.electro) {
+          if (Math.random() < dt * 16 * p.electro) {
             this.game.particles.burstSparks(p.body.x, p.body.y, 1, M.rand(-1, 1), M.rand(-1, 1), '#7be3ff');
+          }
+          if (Math.random() < dt * 8 * p.electro) {
+            this.game.particles.burstSteam(p.body.x, p.body.y - 4, 1, 5, 65);
           }
         }
       }

@@ -409,6 +409,47 @@ window.Dinker = window.Dinker || {};
       return this.levelSolid[gy * GW + gx] === 1;
     }
 
+    isLiquidWorld(wx, wy) {
+      const gx = (wx / CELL) | 0;
+      const gy = (wy / CELL) | 0;
+      if (gx < MIN_X || gx > MAX_X || gy < MIN_Y || gy > MAX_Y) return false;
+      const m = this.mat[gy * GW + gx];
+      return m !== 0 && m !== MAT.ICE;
+    }
+
+    boilAt(wx, wy, radius = 36) {
+      if (this.activeCount === 0) return false;
+      const cx = (wx / CELL) | 0;
+      const cy = (wy / CELL) | 0;
+      const r = Math.max(2, Math.ceil(radius / CELL));
+      const y0 = Math.max(MIN_Y, cy - r);
+      const y1 = Math.min(MAX_Y, cy + r);
+      const x0 = Math.max(MIN_X, cx - r);
+      const x1 = Math.min(MAX_X, cx + r);
+      let boiled = false;
+      for (let y = y0; y <= y1; y++) {
+        const row = y * GW;
+        for (let x = x0; x <= x1; x++) {
+          const idx = row + x;
+          const m = this.mat[idx];
+          if (m === MAT.WATER || m === MAT.ICE) {
+            boiled = true;
+            if (m === MAT.ICE) this.mat[idx] = MAT.WATER;
+            else if (Math.random() < 0.08) {
+              this.mat[idx] = 0;
+              this.activeCount = Math.max(0, this.activeCount - 1);
+            }
+          }
+        }
+      }
+      if (boiled) {
+        this.dirty = true;
+        this.game.particles.burstSteam(wx, wy - 6, 5, radius * 0.45, 130);
+        if (this.game.audio) this.game.audio.playLiquid('acid');
+      }
+      return boiled;
+    }
+
     // Stamp solid blocking props on top of the static level geometry mask!
     _rebuildSolidMask() {
       this.solid.set(this.levelSolid);
@@ -529,22 +570,25 @@ window.Dinker = window.Dinker || {};
           b.vy *= drag;
           b.angVel *= Math.max(0.75, 1 - 3.8 * sub * dt);
 
-          // Kinetic splash when plunging fast into liquid!
+          // Kinetic splash & mist spray when plunging fast into liquid!
           const spd = Math.hypot(b.vx, b.vy);
-          if (spd > 280 && Math.random() < dt * 28) {
+          if (spd > 240 && Math.random() < dt * 34) {
             const col = domMat === MAT.ACID ? '#6cff3a' : (domMat === MAT.BLOOD ? '#b5141d' : (domMat === MAT.NAPALM ? '#f59d2a' : (domMat === MAT.CRYO ? '#8beeff' : '#7ad2ff')));
             this.game.particles.spawn({
               type: 'fire',
-              x: b.x + M.rand(-10, 10),
+              x: b.x + M.rand(-12, 12),
               y: b.minY,
-              vx: b.vx * 0.25 + M.rand(-110, 110),
-              vy: -Math.min(360, spd * 0.45) - M.rand(30, 90),
+              vx: b.vx * 0.28 + M.rand(-130, 130),
+              vy: -Math.min(390, spd * 0.48) - M.rand(35, 100),
               size: 4,
               color: col,
-              life: M.rand(0.2, 0.5),
+              life: M.rand(0.22, 0.55),
               gravity: 1.0
             });
-            if (spd > 420 && this.game.audio) this.game.audio.playLiquid('water');
+            if (spd > 360) {
+              this.game.particles.burstMist(b.x, b.minY, 2, col, b.vx * 0.12, -55, 0.34, 0.08);
+            }
+            if (spd > 380 && this.game.audio) this.game.audio.playLiquid('water');
           }
         }
 
@@ -565,6 +609,10 @@ window.Dinker = window.Dinker || {};
               this.igniteNear(b.x, b.y, 44);
             }
           } else if (domMat === MAT.WATER) {
+            if (limb.onFire) {
+              this.game.particles.burstSteam(b.x, b.y - 6, 8, 12, 135);
+              if (this.game.audio) this.game.audio.playLiquid('acid');
+            }
             limb.onFire = false;
             limb.fireTimer = 0;
             limb.acid = Math.max(0, limb.acid - 2.0 * dt);
@@ -573,6 +621,9 @@ window.Dinker = window.Dinker || {};
               npc.electrocute(0.6);
             }
           } else if (domMat === MAT.CRYO) {
+            if (limb.onFire) {
+              this.game.particles.burstSteam(b.x, b.y - 6, 8, 12, 120);
+            }
             limb.freeze = Math.min(1, limb.freeze + 1.25 * sub * dt);
             limb.onFire = false;
             limb.fireTimer = 0;
@@ -592,10 +643,12 @@ window.Dinker = window.Dinker || {};
           const prop = b.owner;
           if (domMat === MAT.ACID && prop.kind === 'crate') {
             prop.damage(36 * sub * dt, b.x, b.y);
+            if (Math.random() < dt * 6) this.game.particles.burstMist(b.x, b.y, 1, '#8cff66', 0, -35, 0.35);
           } else if (anyBurning && (prop.kind === 'crate' || prop.kind === 'barrel')) {
             prop.ignite();
           } else if (domMat === MAT.WATER && prop.onFire) {
             prop.onFire = false;
+            this.game.particles.burstSteam(b.x, b.y - 8, 10, 14, 140);
           }
         }
       }
@@ -767,12 +820,21 @@ window.Dinker = window.Dinker || {};
             if (y > MIN_Y && mat[idx - GW] === MAT.NAPALM && burn[idx - GW] === 0) burn[idx - GW] = 170 + ((Math.random() * 80) | 0);
             if (y < MAX_Y && mat[idx + GW] === MAT.NAPALM && burn[idx + GW] === 0) burn[idx + GW] = 170 + ((Math.random() * 80) | 0);
 
-            // Water / Cryo extinguishes burning napalm!
+            // Water / Cryo extinguishes burning napalm with billowing thermal STEAM!
             const upM = y > MIN_Y ? mat[idx - GW] : 0;
             if (upM === MAT.WATER || upM === MAT.CRYO) {
               burn[idx] = 0;
-            } else if (upM === 0 && Math.random() < 0.06) {
-              particles.burstFire(x * CELL + 2, y * CELL, 1, M.rand(-15, 15), -70);
+              if (Math.random() < 0.35) {
+                particles.burstSteam(x * CELL + 2, y * CELL - 4, 2, 6, 115);
+              }
+            } else if (upM === 0 && Math.random() < 0.08) {
+              particles.burstFire(x * CELL + 2, y * CELL, 1, M.rand(-15, 15), -75);
+              if (Math.random() < 0.35) {
+                particles.burstSmoke(x * CELL + 2, y * CELL - 8, 1, true, 5, 0.7);
+              }
+              if (Math.random() < 0.14) {
+                particles.burstEmbers(x * CELL + 2, y * CELL - 4, 1, 6);
+              }
             }
 
             if (burn[idx] === 0 && Math.random() < 0.75) {
@@ -783,7 +845,7 @@ window.Dinker = window.Dinker || {};
             }
           }
 
-          // Cryo freezes touching Water into solid Ice!
+          // Cryo freezes touching Water into solid Ice with cold mist!
           if (m === MAT.CRYO) {
             const nbs = [idx - 1, idx + 1, idx + GW, idx - GW];
             for (let k = 0; k < 4; k++) {
@@ -792,20 +854,33 @@ window.Dinker = window.Dinker || {};
                 mat[nb] = MAT.ICE;
                 mat[idx] = 0;
                 this.activeCount = Math.max(0, this.activeCount - 1);
+                if (Math.random() < 0.18) {
+                  particles.burstMist(x * CELL + 2, y * CELL, 2, '#c8f8ff', 0, 12, 0.35, 0.06);
+                }
                 break;
               }
             }
             if (mat[idx] === 0) continue;
+            // Heavy sinking cold nitrogen vapor rolling along surface!
+            if (y > MIN_Y && mat[idx - GW] === 0 && Math.random() < 0.004) {
+              particles.burstMist(x * CELL + 2, y * CELL - 2, 1, '#c8f8ff', M.rand(-14, 14), 8, 0.32, 0.07);
+            }
           }
 
-          // Acid bubbles occasional toxic vapor on surface
-          if (m === MAT.ACID && y > MIN_Y && mat[idx - GW] === 0 && Math.random() < 0.0025) {
+          // Acid bubbles toxic neon fumes along surface
+          if (m === MAT.ACID && y > MIN_Y && mat[idx - GW] === 0 && Math.random() < 0.005) {
+            particles.burstMist(x * CELL + 2, y * CELL - 2, 1, '#8cff66', M.rand(-10, 10), -34, 0.42, -0.08);
+          }
+
+          // Heal serum gentle rising nanite sparkles; Mutagen subtle violet fumes
+          if (m === MAT.HEAL && y > MIN_Y && mat[idx - GW] === 0 && Math.random() < 0.0022) {
             particles.spawn({
-              type: 'smoke',
-              x: x * CELL + 2, y: y * CELL,
-              vx: M.rand(-12, 12), vy: M.rand(-45, -18),
-              size: 4, color: '#8cff66', alpha: 0.48, life: 0.5, gravity: -0.15
+              type: 'ember', x: x * CELL + 2, y: y * CELL - 2,
+              vx: M.rand(-12, 12), vy: -M.rand(25, 55),
+              size: 2, color: '#87ffd0', life: 0.75, gravity: -0.05, drag: 0.96, sway: 20
             });
+          } else if (m === MAT.MUTAGEN && y > MIN_Y && mat[idx - GW] === 0 && Math.random() < 0.003) {
+            particles.burstMist(x * CELL + 2, y * CELL - 2, 1, '#df73ff', M.rand(-10, 10), -28, 0.3, -0.06);
           }
 
           // Water washes floor decals along bottom row

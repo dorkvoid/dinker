@@ -42,7 +42,7 @@ window.Dinker = window.Dinker || {};
       for (let i = 0; i < this.max; i++) {
         this.pool[i] = {
           active: false,
-          type: 'blood',
+          type: 'blood', // blood | gore | spark | smoke | steam | dust | mist | fire | ember | ice | wood | casing | bubble | debris
           x: 0, y: 0, vx: 0, vy: 0,
           size: 4,
           color: '#a8131b',
@@ -54,6 +54,9 @@ window.Dinker = window.Dinker || {};
           bounce: 0.2,
           angle: 0,
           angVel: 0,
+          sway: 0,
+          expand: 0,
+          trail: false,
           glow: false,
           palette: null
         };
@@ -91,6 +94,9 @@ window.Dinker = window.Dinker || {};
       p.bounce = opts.bounce != null ? opts.bounce : 0.15;
       p.angle = opts.angle || 0;
       p.angVel = opts.angVel || 0;
+      p.sway = opts.sway || 0;
+      p.expand = opts.expand || 0;
+      p.trail = !!opts.trail;
       p.glow = !!opts.glow;
       p.palette = opts.palette || null;
       return p;
@@ -116,6 +122,10 @@ window.Dinker = window.Dinker || {};
           drag: 0.99,
           bounce: 0.08
         });
+      }
+      // Realistic fine arterial mist aerosol on solid blood hits!
+      if (n >= 5) {
+        this.burstMist(x, y, Math.min(5, 1 + ((n / 8) | 0)), palette[1] || '#a8131b', dirX * 55, dirY * 55, 0.32);
       }
       if (this.decals && n >= 3) {
         this.decals.splatterBlood(x, y, Math.min(2.6, (n / 12) * Math.max(0.6, goreMult)), palette, dirX, dirY);
@@ -154,39 +164,192 @@ window.Dinker = window.Dinker || {};
     burstSparks(x, y, count = 12, dirX = 0, dirY = -1, color = '#ffd978') {
       for (let i = 0; i < count; i++) {
         const ang = Math.atan2(dirY, dirX) + M.rand(-1.1, 1.1);
-        const spd = M.rand(180, 720);
+        const spd = M.rand(180, 740);
         this.spawn({
           type: 'spark',
           x, y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
           size: 2,
-          color: Math.random() < 0.35 ? '#ffffff' : color,
-          life: M.rand(0.14, 0.42),
-          gravity: 0.7,
+          color: Math.random() < 0.38 ? '#ffffff' : color,
+          life: M.rand(0.14, 0.45),
+          gravity: 0.72,
           drag: 0.96,
-          bounce: 0.55,
+          bounce: 0.58,
           glow: true
         });
       }
     }
 
-    burstSmoke(x, y, count = 8, dark = true, radius = 12) {
+    // Thick billowing charcoal / gray smoke clouds
+    burstSmoke(x, y, count = 8, dark = true, radius = 12, speedScale = 1.0) {
+      const darkCols = ['#1b1f26', '#252b34', '#313945', '#15181e'];
+      const lightCols = ['#6c788a', '#8594a8', '#586373', '#9aa8ba'];
       for (let i = 0; i < count; i++) {
         this.spawn({
           type: 'smoke',
           x: x + M.rand(-radius, radius),
           y: y + M.rand(-radius, radius),
-          vx: M.rand(-55, 55),
-          vy: M.rand(-110, -25),
+          vx: M.rand(-60, 60) * speedScale,
+          vy: M.rand(-125, -30) * speedScale,
           size: M.pick([6, 8, 10, 12]),
-          color: dark ? M.pick(['#20252d', '#2b313c', '#181c22']) : M.pick(['#7a8796', '#94a2b3']),
-          alpha: M.rand(0.42, 0.72),
-          life: M.rand(0.5, 1.4),
-          gravity: -0.14,
-          drag: 0.95
+          color: M.pick(dark ? darkCols : lightCols),
+          alpha: dark ? M.rand(0.45, 0.78) : M.rand(0.32, 0.58),
+          life: M.rand(0.75, 2.2),
+          gravity: -0.09,
+          drag: 0.955,
+          sway: M.rand(14, 34),
+          expand: M.rand(0.8, 1.6)
         });
       }
+    }
+
+    // Crisp gunsmoke wisps curling from hot weapon barrels
+    burstGunsmoke(x, y, dirX = 1, dirY = 0, count = 4) {
+      for (let i = 0; i < count; i++) {
+        this.spawn({
+          type: 'steam',
+          x: x + M.rand(-3, 3),
+          y: y + M.rand(-3, 3),
+          vx: dirX * M.rand(25, 95) + M.rand(-20, 20),
+          vy: dirY * M.rand(10, 40) - M.rand(25, 65),
+          size: M.pick([4, 6, 8]),
+          color: M.pick(['#b5c2d1', '#8e9cad', '#d4dee8']),
+          alpha: M.rand(0.24, 0.44),
+          life: M.rand(0.45, 1.15),
+          gravity: -0.08,
+          drag: 0.93,
+          sway: M.rand(12, 26),
+          expand: 0.9
+        });
+      }
+    }
+
+    // Billowing white-blue thermal steam clouds (fire/laser/lightning + water, bounce pistons!)
+    burstSteam(x, y, count = 10, radius = 14, upSpeed = 120) {
+      const cols = ['#e6f2ff', '#c9deee', '#a9c4d9', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        this.spawn({
+          type: 'steam',
+          x: x + M.rand(-radius, radius),
+          y: y + M.rand(-radius * 0.5, radius * 0.5),
+          vx: M.rand(-55, 55),
+          vy: -M.rand(upSpeed * 0.45, upSpeed * 1.25),
+          size: M.pick([6, 8, 10, 12]),
+          color: M.pick(cols),
+          alpha: M.rand(0.32, 0.58),
+          life: M.rand(0.7, 1.85),
+          gravity: -0.14,
+          drag: 0.945,
+          sway: M.rand(18, 40),
+          expand: M.rand(0.9, 1.8)
+        });
+      }
+    }
+
+    // Concrete / impact / sawdust horizontal surface dust puffs
+    burstDust(x, y, count = 8, dirX = 0, dirY = -1, color = null, spread = 140) {
+      const cols = color ? [color] : ['#7d8794', '#636c78', '#98a2b0', '#505863'];
+      for (let i = 0; i < count; i++) {
+        this.spawn({
+          type: 'dust',
+          x: x + M.rand(-8, 8),
+          y: y + M.rand(-4, 4),
+          vx: dirX * M.rand(20, 70) + M.rand(-spread, spread),
+          vy: dirY * M.rand(15, 65) - M.rand(10, 55),
+          size: M.pick([4, 6, 8]),
+          color: M.pick(cols),
+          alpha: M.rand(0.28, 0.52),
+          life: M.rand(0.38, 0.95),
+          gravity: 0.06,
+          drag: 0.92,
+          expand: 0.85
+        });
+      }
+    }
+
+    // Soft vapor / cold cryo mist / acid fumes / blood mist
+    burstMist(x, y, count = 6, color = '#b5f4ff', vx = 0, vy = -25, alpha = 0.35, gravity = -0.05) {
+      for (let i = 0; i < count; i++) {
+        this.spawn({
+          type: 'mist',
+          x: x + M.rand(-8, 8),
+          y: y + M.rand(-8, 8),
+          vx: vx + M.rand(-35, 35),
+          vy: vy + M.rand(-25, 25),
+          size: M.pick([6, 8, 10]),
+          color,
+          alpha: M.rand(alpha * 0.65, alpha),
+          life: M.rand(0.35, 0.95),
+          gravity,
+          drag: 0.93,
+          sway: M.rand(10, 24),
+          expand: 0.95
+        });
+      }
+    }
+
+    // Glowing floating fire embers rising lazily with sway
+    burstEmbers(x, y, count = 12, radius = 16) {
+      const cols = ['#fff2a6', '#ffc247', '#ff7b29', '#ff4726'];
+      for (let i = 0; i < count; i++) {
+        this.spawn({
+          type: 'ember',
+          x: x + M.rand(-radius, radius),
+          y: y + M.rand(-radius, radius),
+          vx: M.rand(-85, 85),
+          vy: M.rand(-210, -55),
+          size: 2,
+          color: M.pick(cols),
+          alpha: 1,
+          life: M.rand(0.9, 2.6),
+          gravity: -0.07,
+          drag: 0.975,
+          sway: M.rand(30, 70),
+          glow: true
+        });
+      }
+    }
+
+    // Flying shrapnel / concrete debris chunks trailing thin smoke!
+    burstDebris(x, y, count = 10, hot = false) {
+      const cols = hot ? ['#383230', '#4f3a32', '#ff8238', '#22262e'] : ['#4a5361', '#353c47', '#6a7587', '#262b33'];
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = M.rand(220, 760);
+        this.spawn({
+          type: 'debris',
+          x: x + M.rand(-8, 8),
+          y: y + M.rand(-8, 8),
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - M.rand(80, 240),
+          size: M.pick([4, 6]),
+          color: M.pick(cols),
+          life: M.rand(0.9, 2.4),
+          gravity: 1.15,
+          drag: 0.99,
+          bounce: 0.42,
+          trail: hot && Math.random() < 0.75
+        });
+      }
+    }
+
+    // Underwater rising pixel bubbles
+    spawnBubble(x, y) {
+      this.spawn({
+        type: 'bubble',
+        x: x + M.rand(-5, 5),
+        y,
+        vx: M.rand(-10, 10),
+        vy: -M.rand(55, 110),
+        size: 4,
+        color: '#d9f5ff',
+        alpha: 0.78,
+        life: M.rand(0.45, 1.1),
+        gravity: -0.18,
+        drag: 0.97,
+        sway: 24
+      });
     }
 
     burstFire(x, y, count = 6, vx = 0, vy = -80) {
@@ -197,10 +360,10 @@ window.Dinker = window.Dinker || {};
           x: x + M.rand(-8, 8),
           y: y + M.rand(-8, 8),
           vx: vx + M.rand(-65, 65),
-          vy: vy + M.rand(-90, 20),
+          vy: vy + M.rand(-95, 20),
           size: M.pick([4, 6, 8]),
           color: M.pick(cols),
-          life: M.rand(0.18, 0.5),
+          life: M.rand(0.18, 0.52),
           gravity: -0.35,
           drag: 0.94,
           glow: true
@@ -230,6 +393,8 @@ window.Dinker = window.Dinker || {};
           glow: true
         });
       }
+      // Freezing cold vapor burst on shatter!
+      this.burstMist(x, y, 8, '#c8f8ff', 0, 18, 0.42, 0.08);
     }
 
     burstWood(x, y, count = 14) {
@@ -252,6 +417,10 @@ window.Dinker = window.Dinker || {};
           angle: M.rand(0, 6.28),
           angVel: M.rand(-18, 18)
         });
+      }
+      // Sawdust puff on crate impact/break
+      if (count >= 6) {
+        this.burstDust(x, y, 6, 0, -1, '#b58d63', 95);
       }
     }
 
@@ -303,6 +472,7 @@ window.Dinker = window.Dinker || {};
 
     update(dt, gravityY, bounds, audio, fluids = null) {
       const { left, right, top, bottom } = bounds;
+      const now = performance.now() * 0.005;
       let w = 0;
 
       for (let i = 0; i < this.count; i++) {
@@ -316,6 +486,9 @@ window.Dinker = window.Dinker || {};
         const prevX = p.x;
         const prevY = p.y;
         p.vy += gravityY * p.gravity * dt;
+        if (p.sway > 0) {
+          p.vx += Math.sin(now + i * 1.7) * p.sway * dt;
+        }
         const d = Math.pow(p.drag, dt * 60);
         p.vx *= d;
         p.vy *= d;
@@ -323,11 +496,29 @@ window.Dinker = window.Dinker || {};
         p.y += p.vy * dt;
         p.angle += p.angVel * dt;
 
+        // Smoking shrapnel / hot debris trails!
+        if (p.trail && this.count < this.max - 80 && Math.random() < dt * 26) {
+          this.spawn({
+            type: 'smoke',
+            x: p.x, y: p.y,
+            vx: M.rand(-12, 12), vy: -M.rand(18, 45),
+            size: 4, color: '#39414f', alpha: 0.45,
+            life: 0.45, gravity: -0.06, drag: 0.94, expand: 0.8
+          });
+        }
+
+        // Bubbles pop cleanly once they exit liquid into open air
+        if (p.type === 'bubble' && fluids && !fluids.isLiquidWorld(p.x, p.y)) {
+          p.life = 0;
+          p.active = false;
+          continue;
+        }
+
         let hitWall = false;
         let hitFloorSurface = false;
+        const isGas = p.type === 'smoke' || p.type === 'steam' || p.type === 'dust' || p.type === 'mist' || p.type === 'fire' || p.type === 'ember' || p.type === 'bubble';
 
-        // Collide particles with static architectural location blocks (stairs, catwalks, pit decks, tanks!)
-        if (fluids && p.type !== 'smoke' && p.type !== 'fire' && fluids.isSolidWorld(p.x, p.y)) {
+        if (!isGas && fluids && fluids.isSolidWorld(p.x, p.y)) {
           hitWall = true;
           if (!fluids.isSolidWorld(p.x, prevY)) {
             p.y = prevY;
@@ -408,12 +599,13 @@ window.Dinker = window.Dinker || {};
     }
 
     draw(ctx) {
-      // Crisp pixel-snapped particles (zero smooth anti-aliased strokes)
       for (let i = 0; i < this.count; i++) {
         const p = this.pool[i];
         const t = M.clamp(p.life / p.maxLife, 0, 1);
-        const alpha = p.alpha * (t < 0.25 ? t * 4 : 1);
-        ctx.globalAlpha = alpha;
+        const fade = (p.type === 'smoke' || p.type === 'steam' || p.type === 'dust' || p.type === 'mist')
+          ? (t < 0.75 ? t / 0.75 : 1)
+          : (t < 0.25 ? t * 4 : 1);
+        ctx.globalAlpha = p.alpha * fade;
         ctx.fillStyle = p.color;
 
         const px = snap2(p.x);
@@ -422,6 +614,12 @@ window.Dinker = window.Dinker || {};
         if (p.type === 'spark') {
           ctx.fillRect(px, py, 2, 2);
           ctx.fillRect(snap2(p.x - p.vx * 0.012), snap2(p.y - p.vy * 0.012), 2, 2);
+        } else if (p.type === 'ember') {
+          ctx.fillRect(px, py, 2, 2);
+        } else if (p.type === 'bubble') {
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px - 2, py - 2, 2, 2);
         } else if (p.type === 'blood') {
           const s = p.size;
           ctx.fillRect(px, py, s, s);
@@ -432,20 +630,24 @@ window.Dinker = window.Dinker || {};
           ctx.fillRect(px - 2, py - 1, 4, 2);
         } else if (p.type === 'wood') {
           ctx.fillRect(px - 4, py - 2, 8, 4);
-        } else if (p.type === 'gore' || p.type === 'ice') {
+        } else if (p.type === 'gore' || p.type === 'ice' || p.type === 'debris') {
           const s = p.size;
           ctx.fillStyle = '#0d0f14';
           ctx.fillRect(px - 1, py - 1, s + 2, s + 2);
           ctx.fillStyle = p.color;
           ctx.fillRect(px, py, s, s);
+        } else if (p.type === 'smoke' || p.type === 'steam' || p.type === 'dust' || p.type === 'mist') {
+          const s = Math.max(2, snap2(p.size * (1 + (1 - t) * p.expand)));
+          ctx.fillRect(px - (s >> 1), py - (s >> 1), s, s);
         } else {
-          const s = p.type === 'smoke' ? snap2(p.size * (1 + (1 - t) * 0.6)) : p.size;
+          // fire
+          const s = p.size;
           ctx.fillRect(px - (s >> 1), py - (s >> 1), Math.max(2, s), Math.max(2, s));
         }
       }
       ctx.globalAlpha = 1;
 
-      // Pure stepped pixel-art transient FX (tracers, pixel shockrings, pixel flashes, pixel lightning)
+      // Stepped pixel-art transient FX (tracers, shockrings, pixel starburst flashes, jagged lightning)
       if (this.effects.length > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -459,7 +661,6 @@ window.Dinker = window.Dinker || {};
           } else if (fx.kind === 'ring') {
             drawPixelCircle(ctx, fx.x, fx.y, fx.r, Math.max(2, snap2(fx.width * t)), fx.color);
           } else if (fx.kind === 'flash') {
-            // Crisp blocky pixel starburst flash (no smooth radial gradient!)
             const r = Math.max(4, snap2(fx.radius * t));
             const cx = snap2(fx.x);
             const cy = snap2(fx.y);
