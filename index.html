@@ -16,7 +16,7 @@
       <div class="brand-pill" title="DINKER Sandbox Facility">
         <span class="brand-dot"></span>
         <span class="brand-name">DINKER</span>
-        <span class="brand-sector">04</span>
+        <span id="location-badge" class="brand-sector">FACILITY</span>
       </div>
       <div id="active-tool-pill" class="active-tool-pill">GRAB</div>
     </div>
@@ -27,7 +27,7 @@
       <button id="btn-pause" class="hud-pill" data-tip="Pause Physics [P]">RUN</button>
       <button id="btn-gravity" class="hud-pill" data-tip="Cycle Gravity [V]">1G</button>
       <div class="pill-sep"></div>
-      <button id="btn-scene" class="hud-pill" data-tip="Load Preset Chamber">SCENES</button>
+      <button id="btn-scene" class="hud-pill" data-tip="Switch Location">SCENES</button>
       <button id="btn-clean" class="hud-pill" data-tip="Clean Gore & Decals [C]">CLEAN</button>
       <button id="btn-clear" class="hud-pill danger" data-tip="Clear Chamber [Del]">CLEAR</button>
       <div class="pill-sep"></div>
@@ -49,15 +49,15 @@
       <div id="drawer-grid" class="drawer-grid"></div>
     </aside>
 
-    <!-- Scene preset compact popover -->
+    <!-- Location switcher popover -->
     <div id="scene-popover" class="scene-popover hidden">
-      <div class="popover-title">CHAMBER PRESETS</div>
-      <button class="scene-opt" data-scene="default">Lab Default</button>
-      <button class="scene-opt" data-scene="duel">Armed Duel</button>
-      <button class="scene-opt" data-scene="sawmill">Sawmill Pit</button>
-      <button class="scene-opt" data-scene="crowd">Crowd Chaos</button>
-      <button class="scene-opt" data-scene="turret">Turret Range</button>
-      <button class="scene-opt" data-scene="empty">Empty Chamber</button>
+      <div class="popover-title">LOCATIONS</div>
+      <button class="scene-opt" data-scene="facility">Facility</button>
+      <button class="scene-opt" data-scene="pit">The Pit</button>
+      <button class="scene-opt" data-scene="tower">Tower</button>
+      <button class="scene-opt" data-scene="stairs">Stairwell</button>
+      <button class="scene-opt" data-scene="tank">Bio Tank</button>
+      <button class="scene-opt" data-scene="bunker">Bunker</button>
     </div>
 
     <!-- Minimalist Pixel Options Panel -->

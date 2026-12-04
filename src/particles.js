@@ -301,7 +301,7 @@ window.Dinker = window.Dinker || {};
       this.effects.push({ kind: 'bolt', pts, color, life, maxLife: life });
     }
 
-    update(dt, gravityY, bounds, audio) {
+    update(dt, gravityY, bounds, audio, fluids = null) {
       const { left, right, top, bottom } = bounds;
       let w = 0;
 
@@ -313,6 +313,8 @@ window.Dinker = window.Dinker || {};
           continue;
         }
 
+        const prevX = p.x;
+        const prevY = p.y;
         p.vy += gravityY * p.gravity * dt;
         const d = Math.pow(p.drag, dt * 60);
         p.vx *= d;
@@ -322,6 +324,24 @@ window.Dinker = window.Dinker || {};
         p.angle += p.angVel * dt;
 
         let hitWall = false;
+        let hitFloorSurface = false;
+
+        // Collide particles with static architectural location blocks (stairs, catwalks, pit decks, tanks!)
+        if (fluids && p.type !== 'smoke' && p.type !== 'fire' && fluids.isSolidWorld(p.x, p.y)) {
+          hitWall = true;
+          if (!fluids.isSolidWorld(p.x, prevY)) {
+            p.y = prevY;
+            if (p.type === 'casing' && Math.abs(p.vy) > 95 && audio) audio.playCasing();
+            if (p.vy > 0) hitFloorSurface = true;
+            p.vy = -p.vy * p.bounce;
+            p.vx *= 0.72;
+          } else {
+            p.x = prevX;
+            p.vx = -p.vx * p.bounce;
+          }
+          p.angVel *= 0.65;
+        }
+
         if (p.y > bottom - p.size * 0.5) {
           p.y = bottom - p.size * 0.5;
           if (p.type === 'casing' && Math.abs(p.vy) > 95 && audio) {
@@ -331,6 +351,7 @@ window.Dinker = window.Dinker || {};
           p.vx *= 0.72;
           p.angVel *= 0.65;
           hitWall = true;
+          hitFloorSurface = true;
         } else if (p.y < top + p.size * 0.5) {
           p.y = top + p.size * 0.5;
           p.vy = -p.vy * p.bounce;
@@ -349,8 +370,8 @@ window.Dinker = window.Dinker || {};
 
         if (hitWall && p.type === 'blood') {
           if (this.decals) {
-            if (p.y >= bottom - p.size) {
-              this.decals.poolFloor(p.x, bottom - 1, p.size * 2.2, p.color);
+            if (hitFloorSurface) {
+              this.decals.poolFloor(p.x, p.y + 1, p.size * 2.2, p.color);
             } else {
               this.decals.splatterBlood(p.x, p.y, 0.45, p.palette || CFG.COLORS.BLOOD_RED);
             }

@@ -65,8 +65,14 @@ window.Dinker = window.Dinker || {};
       }
 
       // Pre-render pure pixel-art dark industrial facility backdrop (NO text!)
-      this.bgCanvas = this._buildFacilityBackdrop();
+      this.location = D.LOCATIONS.facility;
+      this.bgCanvas = this._buildFacilityBackdrop(this.location);
       this.resize();
+    }
+
+    setLocation(loc) {
+      this.location = loc || D.LOCATIONS.facility;
+      this.bgCanvas = this._buildFacilityBackdrop(this.location);
     }
 
     resize() {
@@ -81,13 +87,14 @@ window.Dinker = window.Dinker || {};
       }
     }
 
-    _buildFacilityBackdrop() {
-      // Simplified, clean People Playground-style dark industrial grid chamber (half-res 2x crisp pixels, ZERO text!)
+    _buildFacilityBackdrop(loc) {
+      // Simplified, clean People Playground-style dark architectural location (half-res 2x crisp pixels, ZERO text!)
       const S = 0.5;
       const W = (CFG.WORLD_W * S) | 0;
       const H = (CFG.WORLD_H * S) | 0;
       const T = (CFG.WALL_THICKNESS * S) | 0;
       const tile = (CFG.TILE_SIZE * S) | 0;
+      const th = (loc && loc.theme) || D.LOCATIONS.facility.theme;
 
       const c = document.createElement('canvas');
       c.width = W;
@@ -95,19 +102,18 @@ window.Dinker = window.Dinker || {};
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
 
-      // Clean matte dark chamber backdrop
-      g.fillStyle = '#14181f';
+      // Clean matte backdrop
+      g.fillStyle = th.bg;
       g.fillRect(0, 0, W, H);
 
-      // Minimalist clean tiled grid panels (no busy noise/speckles!)
+      // Minimalist clean tiled grid panels
       for (let y = T; y < H - T; y += tile) {
         for (let x = T; x < W - T; x += tile) {
           const checker = (((x / tile) | 0) + ((y / tile) | 0)) & 1;
-          g.fillStyle = checker ? '#171c24' : '#151a22';
+          g.fillStyle = checker ? th.tileA : th.tileB;
           g.fillRect(x, y, tile, tile);
 
-          // Crisp 1-texel seam line
-          g.fillStyle = '#10141a';
+          g.fillStyle = th.seam;
           g.fillRect(x, y + tile - 1, tile, 1);
           g.fillRect(x + tile - 1, y, 1, tile);
         }
@@ -115,15 +121,15 @@ window.Dinker = window.Dinker || {};
 
       // Simple vertical structural seams
       for (let x = T + 160; x < W - T; x += 320) {
-        g.fillStyle = '#10141a';
+        g.fillStyle = th.column;
         g.fillRect(x - 4, T, 8, H - T * 2);
-        g.fillStyle = '#1c222d';
+        g.fillStyle = th.colHi;
         g.fillRect(x - 4, T, 1, H - T * 2);
       }
 
       // Soft stepped overhead light shafts
       for (let lx = T + 120; lx < W - T - 60; lx += 240) {
-        g.fillStyle = 'rgba(185, 215, 245, 0.032)';
+        g.fillStyle = th.light;
         for (let y = T + 5; y < H - T; y += 4) {
           const t = (y - T) / (H - T * 2);
           const hw = (18 + t * 88) | 0;
@@ -132,37 +138,80 @@ window.Dinker = window.Dinker || {};
       }
 
       // Solid outer walls & floor
-      g.fillStyle = '#0a0d11';
+      g.fillStyle = th.wall;
       g.fillRect(0, 0, W, T);
       g.fillRect(0, H - T, W, T);
       g.fillRect(0, 0, T, H);
       g.fillRect(W - T, 0, T, H);
 
-      // Clean steel floor plate + simple hazard edge
-      g.fillStyle = '#242c38';
+      // Clean floor deck + simple hazard trim
+      g.fillStyle = th.floor;
       g.fillRect(T, H - T, W - T * 2, 4);
-      g.fillStyle = '#333e50';
+      g.fillStyle = th.floorHi;
       g.fillRect(T, H - T, W - T * 2, 1);
       for (let x = T; x < W - T; x++) {
         for (let y = 0; y < 3; y++) {
           const stripe = (((x + y) / 6) | 0) & 1;
-          g.fillStyle = stripe ? '#70551d' : '#13171d';
+          g.fillStyle = stripe ? th.hazardA : th.hazardB;
           g.fillRect(x, H - T + 4 + y, 1, 1);
         }
       }
 
       // Clean chamber inner outline
-      g.fillStyle = '#293240';
+      g.fillStyle = th.border;
       g.fillRect(T - 1, T - 1, W - T * 2 + 2, 1);
       g.fillRect(T - 1, T - 1, 1, H - T * 2 + 2);
       g.fillRect(W - T, T - 1, 1, H - T * 2 + 2);
 
       // Minimal pixel ceiling light strips
       for (let lx = T + 120; lx < W - T - 60; lx += 240) {
-        g.fillStyle = '#242c38';
+        g.fillStyle = th.floor;
         g.fillRect(lx - 18, T, 36, 4);
-        g.fillStyle = '#d7ecff';
+        g.fillStyle = th.lamp;
         g.fillRect(lx - 15, T + 2, 30, 2);
+      }
+
+      // Render static architectural blocks (pits, stairs, steel catwalks, tank walls, bunker bulkheads!)
+      const blocks = (loc && loc.blocks) || [];
+      for (let i = 0; i < blocks.length; i++) {
+        const blk = blocks[i];
+        const bx = (blk.x * S) | 0;
+        const by = (blk.y * S) | 0;
+        const bw = (blk.w * S) | 0;
+        const bh = (blk.h * S) | 0;
+
+        if (blk.style === 'steel') {
+          g.fillStyle = '#090c10';
+          g.fillRect(bx, by, bw, bh);
+          g.fillStyle = th.floor;
+          g.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+          g.fillStyle = th.floorHi;
+          g.fillRect(bx + 1, by + 1, bw - 2, 2);
+          g.fillStyle = th.seam;
+          if (bw > bh) g.fillRect(bx + 2, by + (bh >> 1), bw - 4, 1);
+          else g.fillRect(bx + (bw >> 1), by + 2, 1, bh - 4);
+        } else {
+          g.fillStyle = th.wall;
+          g.fillRect(bx, by, bw, bh);
+          g.fillStyle = th.seam;
+          for (let sx = bx + tile; sx < bx + bw; sx += tile) {
+            g.fillRect(sx, by + 4, 1, bh - 4);
+          }
+          for (let sy = by + tile; sy < by + bh; sy += tile) {
+            g.fillRect(bx + 1, sy, bw - 2, 1);
+          }
+          // Walkable steel top deck trim along upper surface (skip flush ceiling slabs)
+          if (by > T + 2) {
+            g.fillStyle = th.floor;
+            g.fillRect(bx, by, bw, 4);
+            g.fillStyle = th.floorHi;
+            g.fillRect(bx, by, bw, 1);
+          }
+          g.fillStyle = th.border;
+          g.fillRect(bx, by, 1, bh);
+          g.fillRect(bx + bw - 1, by, 1, bh);
+          g.fillRect(bx, by + bh - 1, bw, 1);
+        }
       }
 
       return c;

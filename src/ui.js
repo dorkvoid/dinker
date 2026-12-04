@@ -22,6 +22,7 @@ window.Dinker = window.Dinker || {};
       this.elDrawerTitle = document.getElementById('drawer-title');
       this.elDrawerGrid = document.getElementById('drawer-grid');
       this.elActiveTool = document.getElementById('active-tool-pill');
+      this.elLocationBadge = document.getElementById('location-badge');
       this.elHint = document.getElementById('bottom-hint');
       this.elFps = document.getElementById('fps-badge');
       this.elCtxMenu = document.getElementById('context-menu');
@@ -167,7 +168,7 @@ window.Dinker = window.Dinker || {};
           e.stopPropagation();
           this.game.audio.unlock();
           this.game.audio.playClick(660);
-          this.game.loadScene(opt.dataset.scene);
+          this.game.loadLocation(opt.dataset.scene, false);
           this.closeScenePopover();
         });
       }
@@ -339,6 +340,12 @@ window.Dinker = window.Dinker || {};
 
       this.btnAudio.textContent = g.audio.muted ? 'MUTE' : 'SFX';
       this.btnAudio.classList.toggle('active', g.audio.muted);
+
+      const loc = D.LOCATIONS[g.currentLocation] || D.LOCATIONS.facility;
+      if (this.elLocationBadge) this.elLocationBadge.textContent = loc.name.toUpperCase();
+      for (const opt of this.elScenePop.querySelectorAll('.scene-opt')) {
+        opt.classList.toggle('active', opt.dataset.scene === loc.id);
+      }
     }
 
     setFps(fps) {

@@ -169,6 +169,128 @@ window.Dinker = window.Dinker || {};
     }
   ];
 
+  // Architectural Sandbox Locations (SCENES changes the physical room & atmosphere — zero preset chaos!)
+  // World interior: X [64 .. 2336], Y [64 .. 1016] (width 2272, height 952)
+  D.LOCATIONS = {
+    facility: {
+      id: 'facility',
+      name: 'Facility',
+      camX: 1200,
+      camY: 740,
+      theme: {
+        bg: '#14181f', tileA: '#171c24', tileB: '#151a22', seam: '#10141a',
+        column: '#10141a', colHi: '#1c222d',
+        light: 'rgba(185, 215, 245, 0.032)', lamp: '#d7ecff',
+        wall: '#0a0d11', floor: '#242c38', floorHi: '#333e50',
+        hazardA: '#70551d', hazardB: '#13171d', border: '#293240'
+      },
+      blocks: []
+    },
+    pit: {
+      id: 'pit',
+      name: 'The Pit',
+      camX: 1200,
+      camY: 740,
+      theme: {
+        bg: '#13161b', tileA: '#161a21', tileB: '#14181e', seam: '#0f1217',
+        column: '#0e1116', colHi: '#1c212b',
+        light: 'rgba(180, 208, 240, 0.034)', lamp: '#cfe5ff',
+        wall: '#090b0f', floor: '#232a36', floorHi: '#323c4d',
+        hazardA: '#7a591c', hazardB: '#13161c', border: '#2a3342'
+      },
+      blocks: [
+        // Left raised concrete deck
+        { x: 64, y: 744, w: 840, h: 272, style: 'concrete' },
+        // Right raised concrete deck (leaving a 592px wide, 272px deep central containment pit!)
+        { x: 1496, y: 744, w: 840, h: 272, style: 'concrete' }
+      ]
+    },
+    tower: {
+      id: 'tower',
+      name: 'Tower',
+      camX: 1200,
+      camY: 560,
+      theme: {
+        bg: '#161418', tileA: '#1a171d', tileB: '#17151a', seam: '#110f14',
+        column: '#100e13', colHi: '#241f29',
+        light: 'rgba(245, 200, 145, 0.036)', lamp: '#ffe2b8',
+        wall: '#0b0a0d', floor: '#2a2630', floorHi: '#3d3745',
+        hazardA: '#825824', hazardB: '#161318', border: '#332d3b'
+      },
+      blocks: [
+        // 3 staggered steel drop-shaft catwalks for long tumbles & waterfalls
+        { x: 64,   y: 320, w: 860, h: 32, style: 'steel' },
+        { x: 1120, y: 536, w: 1216, h: 32, style: 'steel' },
+        { x: 64,   y: 752, w: 980, h: 32, style: 'steel' }
+      ]
+    },
+    stairs: {
+      id: 'stairs',
+      name: 'Stairwell',
+      camX: 1200,
+      camY: 660,
+      theme: {
+        bg: '#15171a', tileA: '#191b1f', tileB: '#16181c', seam: '#101215',
+        column: '#101215', colHi: '#21252b',
+        light: 'rgba(210, 220, 232, 0.032)', lamp: '#e2ebf5',
+        wall: '#0a0b0d', floor: '#272b33', floorHi: '#383e4a',
+        hazardA: '#6e5624', hazardB: '#14161a', border: '#2e333d'
+      },
+      blocks: [
+        // High left landing + 9 descending concrete steps down to wide right floor!
+        { x: 64,  y: 384, w: 540, h: 632, style: 'concrete' },
+        { x: 604, y: 456, w: 96,  h: 560, style: 'concrete' },
+        { x: 700, y: 528, w: 96,  h: 488, style: 'concrete' },
+        { x: 796, y: 600, w: 96,  h: 416, style: 'concrete' },
+        { x: 892, y: 672, w: 96,  h: 344, style: 'concrete' },
+        { x: 988, y: 744, w: 96,  h: 272, style: 'concrete' },
+        { x: 1084, y: 816, w: 96, h: 200, style: 'concrete' },
+        { x: 1180, y: 888, w: 96, h: 128, style: 'concrete' },
+        { x: 1276, y: 952, w: 96, h: 64,  style: 'concrete' }
+      ]
+    },
+    tank: {
+      id: 'tank',
+      name: 'Bio Tank',
+      camX: 1200,
+      camY: 710,
+      theme: {
+        bg: '#10181f', tileA: '#131d26', tileB: '#111a22', seam: '#0c1319',
+        column: '#0b1218', colHi: '#1b2b38',
+        light: 'rgba(130, 225, 245, 0.038)', lamp: '#b8f2ff',
+        wall: '#080e13', floor: '#1d2c38', floorHi: '#2c4254',
+        hazardA: '#2a788c', hazardB: '#0f1820', border: '#253a4a'
+      },
+      blocks: [
+        // Heavy open-top central containment vat walls + flanking observation platforms
+        { x: 856,  y: 640, w: 32,  h: 376, style: 'steel' },
+        { x: 1512, y: 640, w: 32,  h: 376, style: 'steel' },
+        { x: 480,  y: 640, w: 376, h: 28,  style: 'steel' },
+        { x: 1544, y: 640, w: 376, h: 28,  style: 'steel' }
+      ]
+    },
+    bunker: {
+      id: 'bunker',
+      name: 'Bunker',
+      camX: 1200,
+      camY: 740,
+      theme: {
+        bg: '#151412', tileA: '#191815', tileB: '#171613', seam: '#100f0d',
+        column: '#0f0e0c', colHi: '#24221e',
+        light: 'rgba(245, 195, 120, 0.04)', lamp: '#ffd999',
+        wall: '#0a0908', floor: '#292723', floorHi: '#3d3932',
+        hazardA: '#805b1f', hazardB: '#171512', border: '#332f29'
+      },
+      blocks: [
+        // Heavy low reinforced concrete ceiling & two recessed blast bulkheads
+        { x: 64,   y: 64,  w: 2272, h: 360, style: 'concrete' },
+        { x: 760,  y: 424, w: 48,   h: 280, style: 'concrete' },
+        { x: 1592, y: 424, w: 48,   h: 280, style: 'concrete' },
+        { x: 1080, y: 896, w: 240,  h: 120, style: 'steel' }
+      ]
+    }
+  };
+
   // User-adjustable persistent game settings
   const DEFAULT_SETTINGS = {
     screenShake: 0.45,     // 0 .. 1.5

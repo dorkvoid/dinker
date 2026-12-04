@@ -104,7 +104,8 @@ window.Dinker = window.Dinker || {};
       this.dir = new Int8Array(TOTAL);      // horizontal flow momentum (-1 or +1)
       this.burn = new Uint8Array(TOTAL);    // >0 => burning napalm timer
       this.elec = new Uint8Array(TOTAL);    // >0 => electrified water flash timer
-      this.solid = new Uint8Array(TOTAL);   // 1 => solid static/heavy prop occupying cell
+      this.levelSolid = new Uint8Array(TOTAL); // static architectural location geometry mask
+      this.solid = new Uint8Array(TOTAL);   // 1 => solid wall/level block/prop occupying cell
       this.stepTag = new Uint8Array(TOTAL); // prevents moving a cell twice in one tick
 
       this.canvas = document.createElement('canvas');
@@ -378,9 +379,39 @@ window.Dinker = window.Dinker || {};
       return true;
     }
 
-    // Stamp solid blocking props into the cell mask so liquids pool on crates & dams!
+    // Pre-bake static architectural blocks (pits, stairs, catwalks, tanks) into levelSolid mask
+    rebuildLevelMask(blocks) {
+      this.levelSolid.fill(0);
+      if (!blocks || blocks.length === 0) {
+        this.solid.fill(0);
+        return;
+      }
+      for (let i = 0; i < blocks.length; i++) {
+        const blk = blocks[i];
+        const x0 = Math.max(MIN_X, (blk.x / CELL) | 0);
+        const x1 = Math.min(MAX_X, Math.ceil((blk.x + blk.w) / CELL) - 1);
+        const y0 = Math.max(MIN_Y, (blk.y / CELL) | 0);
+        const y1 = Math.min(MAX_Y, Math.ceil((blk.y + blk.h) / CELL) - 1);
+        for (let y = y0; y <= y1; y++) {
+          const row = y * GW;
+          for (let x = x0; x <= x1; x++) {
+            this.levelSolid[row + x] = 1;
+          }
+        }
+      }
+      this.solid.set(this.levelSolid);
+    }
+
+    isSolidWorld(wx, wy) {
+      const gx = (wx / CELL) | 0;
+      const gy = (wy / CELL) | 0;
+      if (gx < MIN_X || gx > MAX_X || gy < MIN_Y || gy > MAX_Y) return true;
+      return this.levelSolid[gy * GW + gx] === 1;
+    }
+
+    // Stamp solid blocking props on top of the static level geometry mask!
     _rebuildSolidMask() {
-      this.solid.fill(0);
+      this.solid.set(this.levelSolid);
       const props = this.game.props;
       for (let i = 0; i < props.length; i++) {
         const prop = props[i];

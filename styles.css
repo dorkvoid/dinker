@@ -447,6 +447,12 @@ body.native-cursor button {
   border-color: var(--border);
 }
 
+.scene-opt.active {
+  background: var(--accent-soft);
+  border-color: rgba(224, 90, 71, 0.65);
+  color: #ffd5ce;
+}
+
 /* Minimalist Pixel Options Panel */
 .options-panel {
   position: fixed;

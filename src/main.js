@@ -67,11 +67,11 @@ window.Dinker = window.Dinker || {};
       this.physics.onImpact = (a, b, cx, cy, nx, ny, speed) => this._onPhysicsImpact(a, b, cx, cy, nx, ny, speed);
 
       this.ui = new D.UIController(this);
-      this.ui.syncStatus();
+      this.currentLocation = 'facility';
       this.applySettings();
 
       this._bindEvents();
-      this.loadScene('default');
+      this.loadLocation('facility', true);
 
       // Timing loop (120Hz fixed physics + uncapped rAF rendering for 60/120/144/240fps)
       this._lastTime = performance.now();
@@ -111,12 +111,29 @@ window.Dinker = window.Dinker || {};
         const old = this.ragdolls.shift();
         if (old) old.remove();
       }
-      // Clamp spawn safely above the floor & inside walls so spawning on/in the floor NEVER kills them!
+      // Clamp spawn safely above the floor, inside walls, and above any architectural ledge/stair!
       const arch = D.ARCHETYPES[type] || D.ARCHETYPES.subject;
       const s = arch.scale || 1.0;
       const b = this.physics.bounds;
       const sx = M.clamp(x, b.left + 28 * s, b.right - 28 * s);
-      const sy = M.clamp(y, b.top + 54 * s, b.bottom - 74 * s);
+      let sy = M.clamp(y, b.top + 54 * s, b.bottom - 74 * s);
+
+      const loc = D.LOCATIONS[this.currentLocation];
+      if (loc && loc.blocks) {
+        for (const blk of loc.blocks) {
+          if (sx + 18 * s > blk.x && sx - 18 * s < blk.x + blk.w) {
+            // If feet or body overlap a solid level block, snap cleanly right onto its top surface (or below ceiling)!
+            if (sy + 74 * s > blk.y && sy - 46 * s < blk.y + blk.h) {
+              if (blk.y <= b.top + 8) {
+                sy = Math.max(sy, blk.y + blk.h + 54 * s);
+              } else {
+                sy = Math.min(sy, blk.y - 74 * s);
+              }
+            }
+          }
+        }
+      }
+      sy = M.clamp(sy, b.top + 54 * s, b.bottom - 74 * s);
       const npc = new D.Ragdoll(this, sx, sy, type);
       this.ragdolls.push(npc);
       return npc;
@@ -127,13 +144,23 @@ window.Dinker = window.Dinker || {};
         const old = this.props.shift();
         if (old) old.remove();
       }
-      // Clamp prop safely inside chamber bounds so it doesn't clip into floor/walls
+      // Clamp prop safely inside chamber bounds and out of solid level blocks
       const def = D.PROP_DEFS[kind] || D.PROP_DEFS.crate;
       const padX = (def.shape === 'circle' ? def.r : def.hw) + 2;
       const padY = (def.shape === 'circle' ? def.r : def.hh) + 2;
       const b = this.physics.bounds;
       const sx = M.clamp(x, b.left + padX, b.right - padX);
-      const sy = M.clamp(y, b.top + padY, b.bottom - padY);
+      let sy = M.clamp(y, b.top + padY, b.bottom - padY);
+
+      const loc = D.LOCATIONS[this.currentLocation];
+      if (loc && loc.blocks && kind !== 'c4') {
+        for (const blk of loc.blocks) {
+          if (sx + padX > blk.x && sx - padX < blk.x + blk.w && sy + padY > blk.y && sy - padY < blk.y + blk.h) {
+            if (blk.y <= b.top + 8) sy = Math.max(sy, blk.y + blk.h + padY);
+            else sy = Math.min(sy, blk.y - padY);
+          }
+        }
+      }
       const prop = new D.Prop(this, kind, sx, sy, opts);
       this.props.push(prop);
       return prop;
@@ -186,7 +213,8 @@ window.Dinker = window.Dinker || {};
       for (const p of this.props) p.remove();
       this.ragdolls.length = 0;
       this.props.length = 0;
-      this.physics.clear();
+      // Clear dynamic objects while preserving the active location's architecture!
+      this.physics.clearDynamic();
       this.decals.clear();
       this.particles.clear();
       this.fluids.clear();
@@ -208,60 +236,55 @@ window.Dinker = window.Dinker || {};
       }
     }
 
-    loadScene(name) {
-      this.clearAll();
-      const cx = CFG.WORLD_W * 0.5;
-      const floor = this.physics.bounds.bottom;
-      this.camera.x = cx;
-      this.camera.y = floor - 270;
+    loadLocation(locId, initialBoot = false) {
+      const loc = D.LOCATIONS[locId] || D.LOCATIONS.facility;
+      this.currentLocation = loc.id;
+
+      // Full reset including old static level blocks
+      this.grab = null;
+      this.linkStart = null;
+      for (const n of this.ragdolls) n.remove();
+      for (const p of this.props) p.remove();
+      this.ragdolls.length = 0;
+      this.props.length = 0;
+      this.physics.clear();
+      this.decals.clear();
+      this.particles.clear();
+      this.fluids.clear();
+
+      // Build real static physics colliders for this location's architecture!
+      for (const blk of loc.blocks) {
+        this.physics.addBody({
+          shape: 'box',
+          x: blk.x + blk.w * 0.5,
+          y: blk.y + blk.h * 0.5,
+          hw: blk.w * 0.5,
+          hh: blk.h * 0.5,
+          mass: 0,
+          isStatic: true,
+          isLevelBlock: true,
+          restitution: 0.12,
+          friction: 0.78,
+          material: blk.style === 'steel' ? 'metal' : 'concrete',
+          category: CFG.CAT.WORLD,
+          mask: 0xffff
+        });
+      }
+
+      this.fluids.rebuildLevelMask(loc.blocks);
+      this.renderer.setLocation(loc);
+
+      this.camera.x = loc.camX;
+      this.camera.y = loc.camY;
       this.camera.zoom = 1.0;
       this.camera.targetZoom = 1.0;
 
-      if (name === 'empty') return;
-
-      if (name === 'default') {
-        this.spawnRagdoll('subject', cx - 150, floor - 78);
-        this.spawnRagdoll('civilian', cx + 150, floor - 78);
-        this.spawnProp('crate', cx - 310, floor - 28);
-        this.spawnProp('barrel', cx + 305, floor - 30);
-        this.spawnProp('knife', cx, floor - 14, { angle: 0.08 });
-      } else if (name === 'duel') {
-        this.spawnRagdoll('guard', cx - 280, floor - 78);
-        this.spawnRagdoll('guard', cx - 200, floor - 78);
-        this.spawnRagdoll('heavy', cx + 210, floor - 94);
-        this.spawnRagdoll('heavy', cx + 300, floor - 94);
-        this.spawnProp('gun_pistol', cx - 255, floor - 36);
-        this.spawnProp('gun_shotgun', cx - 180, floor - 36);
-        this.spawnProp('gun_smg', cx + 235, floor - 36);
-        this.spawnProp('crate', cx - 45, floor - 26);
-        this.spawnProp('crate', cx - 45, floor - 76);
-        this.spawnProp('barrel', cx + 35, floor - 28);
-      } else if (name === 'sawmill') {
-        this.spawnProp('saw', cx - 260, floor - 110, { frozen: true, active: true });
-        this.spawnProp('saw', cx + 260, floor - 110, { frozen: true, active: true });
-        this.spawnProp('bounce', cx, floor - 12, { frozen: true });
-        this.spawnProp('spikes', cx - 120, floor - 10, { frozen: true });
-        this.spawnProp('spikes', cx + 120, floor - 10, { frozen: true });
-        this.spawnRagdoll('subject', cx - 20, floor - 260);
-        this.spawnRagdoll('subject', cx + 30, floor - 380);
-        this.spawnRagdoll('civilian', cx - 180, floor - 320);
-      } else if (name === 'crowd') {
-        const types = ['subject', 'civilian', 'subject', 'guard', 'android', 'civilian', 'heavy'];
-        for (let i = 0; i < types.length; i++) {
-          this.spawnRagdoll(types[i], cx - 330 + i * 110, floor - 95);
-        }
-        this.spawnProp('barrel', cx - 420, floor - 30);
-        this.spawnProp('barrel', cx + 420, floor - 30);
-        this.spawnProp('crate', cx, floor - 180);
-      } else if (name === 'turret') {
-        this.spawnProp('turret', cx - 350, floor - 20, { frozen: true, active: true });
-        this.spawnProp('steel', cx - 140, floor - 28);
-        this.spawnProp('crate', cx - 140, floor - 80);
-        this.spawnRagdoll('subject', cx + 90, floor - 95);
-        this.spawnRagdoll('subject', cx + 185, floor - 95);
-        this.spawnRagdoll('android', cx + 290, floor - 95);
-        this.spawnProp('barrel', cx + 140, floor - 30);
+      // Only spawn a calm starter Subject on initial page load so switching locations always gives a clean empty room!
+      if (initialBoot) {
+        this.spawnRagdoll('subject', loc.camX, this.physics.bounds.bottom - 76);
       }
+
+      this.ui.syncStatus();
     }
 
     _onPhysicsImpact(a, b, cx, cy, nx, ny, speed) {
@@ -486,8 +509,9 @@ window.Dinker = window.Dinker || {};
           this.ui.hideContextMenu();
           this.linkStart = null;
         } else if (code === 'Digit0') {
-          this.camera.x = CFG.WORLD_W * 0.5;
-          this.camera.y = this.physics.bounds.bottom - 270;
+          const loc = D.LOCATIONS[this.currentLocation] || D.LOCATIONS.facility;
+          this.camera.x = loc.camX;
+          this.camera.y = loc.camY;
           this.camera.targetZoom = 1.0;
         } else if (code === 'Digit1') this.ui.selectTool('grab');
         else if (code === 'Digit2') this.ui.selectTool('npc_subject');
@@ -748,7 +772,7 @@ window.Dinker = window.Dinker || {};
       }
 
       this.fluids.update(dt);
-      this.particles.update(dt, this.physics.gravityY, this.physics.bounds, this.audio);
+      this.particles.update(dt, this.physics.gravityY, this.physics.bounds, this.audio, this.fluids);
       this.decals.update(dt);
 
       // Periodic entity cleanup

@@ -23,6 +23,7 @@ window.Dinker = window.Dinker || {};
       this.r = opts.r || 12;
 
       this.isStatic = !!opts.isStatic;
+      this.isLevelBlock = !!opts.isLevelBlock;
       this.frozen = !!opts.frozen;
 
       const mass = opts.mass != null ? opts.mass : 1;
@@ -285,6 +286,13 @@ window.Dinker = window.Dinker || {};
 
     clear() {
       this.bodies.length = 0;
+      this.joints.length = 0;
+      this.welds.length = 0;
+      this.links.length = 0;
+    }
+
+    clearDynamic() {
+      this.bodies = this.bodies.filter(b => b.isLevelBlock);
       this.joints.length = 0;
       this.welds.length = 0;
       this.links.length = 0;
@@ -989,7 +997,7 @@ window.Dinker = window.Dinker || {};
       let bestScore = Infinity;
       for (let i = this.bodies.length - 1; i >= 0; i--) {
         const b = this.bodies[i];
-        if (b.dead) continue;
+        if (b.dead || b.isLevelBlock) continue;
         if (filter && !filter(b)) continue;
         if (wx < b.minX - pad || wx > b.maxX + pad || wy < b.minY - pad || wy > b.maxY + pad) continue;
         if (b.containsPoint(wx, wy, pad)) {
@@ -1043,7 +1051,7 @@ window.Dinker = window.Dinker || {};
             hits.push({
               body: b, t: res.t,
               x: ox + dx * res.t, y: oy + dy * res.t,
-              nx: res.nx, ny: res.ny, isWall: false
+              nx: res.nx, ny: res.ny, isWall: !!b.isLevelBlock
             });
           }
         }
